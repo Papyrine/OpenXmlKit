@@ -28,14 +28,34 @@ public readonly struct ImageView
     /// <summary>
     /// The width the picture is drawn at, which is not necessarily the image's own width.
     /// </summary>
-    public Length Width =>
-        Extent?.Cx is { } cx ? Length.FromEmu(cx) : Length.Zero;
+    public Length Width
+    {
+        get
+        {
+            if (Extent?.Cx is { } cx)
+            {
+                return Length.FromEmu(cx);
+            }
+
+            return Length.Zero;
+        }
+    }
 
     /// <summary>
     /// The height the picture is drawn at, which is not necessarily the image own height.
     /// </summary>
-    public Length Height =>
-        Extent?.Cy is { } cy ? Length.FromEmu(cy) : Length.Zero;
+    public Length Height
+    {
+        get
+        {
+            if (Extent?.Cy is { } cy)
+            {
+                return Length.FromEmu(cy);
+            }
+
+            return Length.Zero;
+        }
+    }
 
     /// <summary>
     /// The alternative text, which is what a screen reader announces.

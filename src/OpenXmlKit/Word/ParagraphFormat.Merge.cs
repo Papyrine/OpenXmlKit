@@ -48,6 +48,13 @@ public partial class ParagraphFormat
         }
     }
 
-    static Toggle Overlay(Toggle lower, Toggle higher) =>
-        higher.IsSet ? higher : lower;
+    static Toggle Overlay(Toggle lower, Toggle higher)
+    {
+        if (higher.IsSet)
+        {
+            return higher;
+        }
+
+        return lower;
+    }
 }

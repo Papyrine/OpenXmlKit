@@ -71,8 +71,18 @@ public readonly struct Width :
     /// The width as a <see cref="Length"/>. Meaningless unless <see cref="Unit"/> is
     /// <see cref="WidthUnit.Absolute"/>.
     /// </summary>
-    public Length AsLength =>
-        unit == WidthUnit.Absolute ? Length.FromPoints(value) : Length.Zero;
+    public Length AsLength
+    {
+        get
+        {
+            if (unit == WidthUnit.Absolute)
+            {
+                return Length.FromPoints(value);
+            }
+
+            return Length.Zero;
+        }
+    }
 
     // Word encodes a percentage as fiftieths of a percent, so 100% is 5000.
     internal int FiftiethsOfAPercent =>

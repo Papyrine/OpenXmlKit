@@ -33,7 +33,15 @@ public sealed partial class Document
         {
             nextBookmarkId = MainPart.Document?.Body?
                 .Descendants<W.BookmarkStart>()
-                .Select(_ => int.TryParse(_.Id?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0)
+                .Select(_ =>
+                {
+                    if (int.TryParse(_.Id?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+                    {
+                        return id;
+                    }
+
+                    return 0;
+                })
                 .DefaultIfEmpty(-1)
                 .Max() + 1 ?? 0;
         }

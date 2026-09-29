@@ -83,14 +83,34 @@ public readonly struct RunView
     /// <summary>
     /// The picture in this run, or null when it holds none.
     /// </summary>
-    public ImageView? Image =>
-        element.GetFirstChild<W.Drawing>() is { } drawing ? new ImageView(drawing) : null;
+    public ImageView? Image
+    {
+        get
+        {
+            if (element.GetFirstChild<W.Drawing>() is { } drawing)
+            {
+                return new ImageView(drawing);
+            }
+
+            return null;
+        }
+    }
 
     /// <summary>
     /// The id of the footnote this run is the reference mark for, or null when it is not one.
     /// </summary>
-    public int? FootnoteReference =>
-        element.GetFirstChild<W.FootnoteReference>()?.Id?.Value is { } id ? (int) id : null;
+    public int? FootnoteReference
+    {
+        get
+        {
+            if (element.GetFirstChild<W.FootnoteReference>()?.Id?.Value is { } id)
+            {
+                return (int) id;
+            }
+
+            return null;
+        }
+    }
 
     /// <summary>
     /// The underlying OpenXML element, for anything this view does not expose.

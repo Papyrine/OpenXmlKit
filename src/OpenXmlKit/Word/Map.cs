@@ -344,15 +344,25 @@ static class Map
         return HeaderFooterKind.Default;
     }
 
-    public static W.PageOrientationValues ToOpenXml(this PageOrientation value) =>
-        value == PageOrientation.Landscape
-            ? W.PageOrientationValues.Landscape
-            : W.PageOrientationValues.Portrait;
+    public static W.PageOrientationValues ToOpenXml(this PageOrientation value)
+    {
+        if (value == PageOrientation.Landscape)
+        {
+            return W.PageOrientationValues.Landscape;
+        }
 
-    public static PageOrientation ToOrientation(W.PageOrientationValues value) =>
-        value == W.PageOrientationValues.Landscape
-            ? PageOrientation.Landscape
-            : PageOrientation.Portrait;
+        return W.PageOrientationValues.Portrait;
+    }
+
+    public static PageOrientation ToOrientation(W.PageOrientationValues value)
+    {
+        if (value == W.PageOrientationValues.Landscape)
+        {
+            return PageOrientation.Landscape;
+        }
+
+        return PageOrientation.Portrait;
+    }
 
     public static W.SectionMarkValues ToOpenXml(this SectionStart value) =>
         value switch
@@ -389,15 +399,25 @@ static class Map
         return SectionStart.NewPage;
     }
 
-    public static W.TableLayoutValues ToOpenXml(this TableLayout value) =>
-        value == TableLayout.Fixed
-            ? W.TableLayoutValues.Fixed
-            : W.TableLayoutValues.Autofit;
+    public static W.TableLayoutValues ToOpenXml(this TableLayout value)
+    {
+        if (value == TableLayout.Fixed)
+        {
+            return W.TableLayoutValues.Fixed;
+        }
 
-    public static W.MergedCellValues ToOpenXml(this CellMerge value) =>
-        value == CellMerge.Restart
-            ? W.MergedCellValues.Restart
-            : W.MergedCellValues.Continue;
+        return W.TableLayoutValues.Autofit;
+    }
+
+    public static W.MergedCellValues ToOpenXml(this CellMerge value)
+    {
+        if (value == CellMerge.Restart)
+        {
+            return W.MergedCellValues.Restart;
+        }
+
+        return W.MergedCellValues.Continue;
+    }
 
     public static W.ThemeColorValues ToOpenXml(this ThemeColor value) =>
         value switch

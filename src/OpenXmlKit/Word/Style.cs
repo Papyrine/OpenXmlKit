@@ -62,8 +62,18 @@ public class Style
     /// <summary>
     /// What the style can be applied to.
     /// </summary>
-    public StyleKind Kind =>
-        element.Type is { HasValue: true } type ? Map.ToStyleKind(type.Value) : StyleKind.Paragraph;
+    public StyleKind Kind
+    {
+        get
+        {
+            if (element.Type is { HasValue: true } type)
+            {
+                return Map.ToStyleKind(type.Value);
+            }
+
+            return StyleKind.Paragraph;
+        }
+    }
 
     /// <summary>
     /// The style this one inherits from.

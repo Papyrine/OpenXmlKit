@@ -255,8 +255,15 @@ public readonly struct Color :
     /// half of it.
     /// </para>
     /// </remarks>
-    public string ToHex() =>
-        isSet ? rgb.ToString("X6", CultureInfo.InvariantCulture) : "auto";
+    public string ToHex()
+    {
+        if (isSet)
+        {
+            return rgb.ToString("X6", CultureInfo.InvariantCulture);
+        }
+
+        return "auto";
+    }
 
     internal string Value => ToHex();
 
@@ -275,10 +282,15 @@ public readonly struct Color :
     /// but never eight.
     /// </para>
     /// </remarks>
-    public string? ToArgbHex() =>
-        isSet && !IsTheme
-            ? "FF" + rgb.ToString("X6", CultureInfo.InvariantCulture)
-            : null;
+    public string? ToArgbHex()
+    {
+        if (isSet && !IsTheme)
+        {
+            return "FF" + rgb.ToString("X6", CultureInfo.InvariantCulture);
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Parses the text as a colour, so a hex literal can be assigned directly.
@@ -365,6 +377,18 @@ public readonly struct Color :
     /// <summary>
     /// A readable form, for logs and debugging rather than for the file.
     /// </summary>
-    public override string ToString() =>
-        IsTheme ? theme.ToString() : isSet ? "#" + Value : "auto";
+    public override string ToString()
+    {
+        if (IsTheme)
+        {
+            return theme.ToString();
+        }
+
+        if (isSet)
+        {
+            return "#" + Value;
+        }
+
+        return "auto";
+    }
 }

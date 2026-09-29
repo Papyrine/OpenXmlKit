@@ -64,7 +64,12 @@ public static class Bookmarks
             builder.Length--;
         }
 
-        return builder.Length == 0 ? "bookmark" : builder.ToString();
+        if (builder.Length == 0)
+        {
+            return "bookmark";
+        }
+
+        return builder.ToString();
     }
 
     /// <summary>

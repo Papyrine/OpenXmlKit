@@ -79,19 +79,37 @@ public static partial class SchemaOrder
     public static int IndexOf(OpenXmlElement parent, OpenXmlElement child)
     {
         var sequence = SequenceFor(parent);
-        return sequence == null ? -1 : Array.IndexOf(sequence, Key(child));
+        if (sequence == null)
+        {
+            return -1;
+        }
+
+        return Array.IndexOf(sequence, Key(child));
     }
 
     static string[]? SequenceFor(OpenXmlElement parent) =>
         cache.GetOrAdd(
             parent.GetType().Name,
-            static name => sequences.TryGetValue(name, out var packed) ? packed.Split(' ') : null);
+            static name =>
+            {
+                if (sequences.TryGetValue(name, out var packed))
+                {
+                    return packed.Split(' ');
+                }
+
+                return null;
+            });
 
     // The table is keyed the way the schema writes an element name, so a child has to be turned
     // back into that form. An unrecognised namespace keeps the bare local name, which will simply
     // not match — the right outcome for something the sequence does not cover.
-    static string Key(OpenXmlElement element) =>
-        prefixes.TryGetValue(element.NamespaceUri, out var prefix)
-            ? prefix + ":" + element.LocalName
-            : element.LocalName;
+    static string Key(OpenXmlElement element)
+    {
+        if (prefixes.TryGetValue(element.NamespaceUri, out var prefix))
+        {
+            return prefix + ":" + element.LocalName;
+        }
+
+        return element.LocalName;
+    }
 }

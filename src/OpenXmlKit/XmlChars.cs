@@ -44,7 +44,12 @@ public static class XmlChars
 
         // Same memory means nothing was removed, so the original instance comes back rather than a
         // copy of itself.
-        return stripped == value.AsSpan() ? value : stripped.ToString();
+        if (stripped == value.AsSpan())
+        {
+            return value;
+        }
+
+        return stripped.ToString();
     }
 
     /// <summary>

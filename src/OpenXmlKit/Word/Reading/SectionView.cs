@@ -62,8 +62,15 @@ public readonly struct SectionView
         }
     }
 
-    static HeaderFooterKind Kind(W.HeaderFooterValues? type) =>
-        type == null ? HeaderFooterKind.Default : Map.ToHeaderFooterKind(type.Value);
+    static HeaderFooterKind Kind(W.HeaderFooterValues? type)
+    {
+        if (type == null)
+        {
+            return HeaderFooterKind.Default;
+        }
+
+        return Map.ToHeaderFooterKind(type.Value);
+    }
 
     T? Part<T>(string? relationshipId)
         where T : OpenXmlPart
