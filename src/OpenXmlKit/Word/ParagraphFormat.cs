@@ -477,5 +477,4 @@ public partial class ParagraphFormat :
 
         return Length.FromTwips(twips);
     }
-
 }

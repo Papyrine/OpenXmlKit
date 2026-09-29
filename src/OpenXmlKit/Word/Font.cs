@@ -627,5 +627,4 @@ public partial class Font :
 
         return Length.FromHalfPoints(halfPoints);
     }
-
 }
