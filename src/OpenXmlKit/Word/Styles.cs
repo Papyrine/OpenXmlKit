@@ -147,14 +147,18 @@ public class Styles :
     /// The document defaults — the formatting everything inherits before any style applies.
     /// </summary>
     /// <remarks>
-    /// Each half given replaces that half of the defaults outright, and a half not given is left
-    /// as it is. A new document starts with Word's own values in both — Calibri 12pt, 8pt after,
-    /// a 1.16 multiple line — so setting only the font keeps Word's paragraph spacing, and the
-    /// reverse.
+    /// What the callbacks state is merged onto the defaults already there, and everything they
+    /// leave unstated is kept. A new document starts with Word's own values — Calibri 12pt, 8pt
+    /// after, a 1.16 multiple line — so setting only the size keeps Calibri, setting only the face
+    /// keeps 12pt, and setting only the space after keeps the 1.16 line. A document opened for
+    /// append keeps its template's defaults the same way.
     /// <para>
-    /// Replaced, not merged: a half that is given is the caller's whole statement of it. A font
-    /// default that names a face and no size is 10pt in Word, not 12, and a paragraph default that
-    /// sets only the space after is single-spaced. State everything the half needs.
+    /// Merged rather than replaced because Word substitutes for a missing value per half, not per
+    /// property: a font default that states a size and no face is Times New Roman in Word, while
+    /// other viewers pick their own sans face, and the document is back to depending on whoever
+    /// opens it. Naming a face sets it for Latin text and leaves East Asian and complex-script text
+    /// on the theme fonts, unless the callback names those too. To take a value back to Word's
+    /// built-in behaviour, state it: <c>LineSpacingMultiple = 1</c> for single spacing.
     /// </para>
     /// </remarks>
     public void SetDefaults(Action<Font>? font = null, Action<ParagraphFormat>? paragraph = null)
@@ -171,19 +175,12 @@ public class Styles :
         {
             var model = new Font();
             font(model);
-            var runDefault = new W.RunPropertiesDefault();
-            var runProperties = new W.RunPropertiesBaseStyle();
-            if (model.ToProperties() is { } source)
+            var runDefault = defaults.RunPropertiesDefault ??= new();
+            var runProperties = runDefault.RunPropertiesBaseStyle ??= new();
+            if (model.ToProperties() is { } stated)
             {
-                foreach (var child in source.ChildElements.ToList())
-                {
-                    child.Remove();
-                    runProperties.AppendChild(child);
-                }
+                PropertiesOverlay.Apply(runProperties, stated);
             }
-
-            runDefault.RunPropertiesBaseStyle = runProperties;
-            defaults.RunPropertiesDefault = runDefault;
         }
 
         if (paragraph == null)
@@ -193,19 +190,12 @@ public class Styles :
 
         var paragraphModel = new ParagraphFormat();
         paragraph(paragraphModel);
-        var paragraphDefault = new W.ParagraphPropertiesDefault();
-        var paragraphProperties = new W.ParagraphPropertiesBaseStyle();
-        if (paragraphModel.ToProperties() is { } paragraphSource)
+        var paragraphDefault = defaults.ParagraphPropertiesDefault ??= new();
+        var paragraphProperties = paragraphDefault.ParagraphPropertiesBaseStyle ??= new();
+        if (paragraphModel.ToProperties() is { } paragraphStated)
         {
-            foreach (var child in paragraphSource.ChildElements.ToList())
-            {
-                child.Remove();
-                paragraphProperties.AppendChild(child);
-            }
+            PropertiesOverlay.Apply(paragraphProperties, paragraphStated);
         }
-
-        paragraphDefault.ParagraphPropertiesBaseStyle = paragraphProperties;
-        defaults.ParagraphPropertiesDefault = paragraphDefault;
     }
 
     /// <summary>
