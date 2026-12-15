@@ -268,8 +268,10 @@ estate an afternoon before it was written down.
   viewer substitutes, and they disagree: Word uses Calibri 12pt with 8pt after every paragraph and
   a 1.16 line, and other renderers pick other values. `Document.Create` writes Word's values out, so
   a document looks the same in Word as it did before and the same everywhere else.
-  `Styles.SetDefaults` replaces the half it is given, font or paragraph, and leaves the other.
-  State the whole half: a font default with a face and no size is 10pt in Word, not 12.
+  `Styles.SetDefaults` merges what it is given onto those values and keeps the rest, so setting
+  only the size keeps Calibri, and setting only the space after keeps the 1.16 line. Replacing
+  would undo the point of writing them: a font default with a size and no face is Times New Roman
+  in Word, and one with a face and no size is 10pt.
 - **Compatibility mode.** Without a settings part that says otherwise, Word opens a document in
   Word 2007 compatibility mode, with the newer layout switched off and "Compatibility Mode" in the
   title bar. `Document.Create` writes `compatibilityMode` 15. `Document.OpenForAppend` writes

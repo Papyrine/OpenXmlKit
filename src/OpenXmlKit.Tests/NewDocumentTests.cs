@@ -89,35 +89,80 @@ public class NewDocumentTests
     }
 
     [Test]
-    public void SetDefaultsReplacesTheFontHalfAndLeavesTheParagraphHalf()
+    public void SetDefaultsWithOnlyASizeKeepsTheFace()
     {
         using var document = Document.Create();
-        document.Styles.SetDefaults(
-            font =>
-            {
-                font.Name = "Times New Roman";
-                font.Size = 11;
-            });
+        document.Styles.SetDefaults(_ => _.Size = 11);
 
         var bytes = DocumentAssert.IsValid(document);
         using var read = DocumentView.Open(bytes);
 
+        // Replacing the half instead dropped the rFonts, and Word laid the document out in Times
+        // New Roman while other viewers picked a sans face of their own.
         var font = read.Styles.DefaultFont!;
-        Assert.That(font.Name, Is.EqualTo("Times New Roman"));
         Assert.That(font.Size, Is.EqualTo(Length.FromPoints(11)));
+        Assert.That(font.NameAscii, Is.EqualTo("Calibri"));
+        Assert.That(font.NameHighAnsi, Is.EqualTo("Calibri"));
+        var fonts = DocDefaults(bytes).RunPropertiesDefault!.RunPropertiesBaseStyle!.RunFonts!;
+        Assert.That(fonts.EastAsiaTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorEastAsia));
+        Assert.That(fonts.ComplexScriptTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorBidi));
 
-        // Replaced outright rather than merged: what the caller did not state in the half they
-        // gave is not carried over from Word's values.
-        Assert.That(font.NameEastAsia, Is.Null);
-        Assert.That(DocumentAssert.PartXml(document, "styles"), Does.Not.Contain("minorEastAsia"));
-
+        // The paragraph half was not given, so it is untouched.
         var paragraph = read.Styles.DefaultParagraphFormat!;
         Assert.That(paragraph.SpaceAfter, Is.EqualTo(Length.FromPoints(8)));
         Assert.That(paragraph.LineSpacingMultiple, Is.EqualTo(278d / 240));
     }
 
     [Test]
-    public void SetDefaultsReplacesTheParagraphHalfAndLeavesTheFontHalf()
+    public void SetDefaultsWithOnlyAFaceKeepsTheSize()
+    {
+        using var document = Document.Create();
+        document.Styles.SetDefaults(_ => _.Name = "Arial");
+
+        var bytes = DocumentAssert.IsValid(document);
+        using var read = DocumentView.Open(bytes);
+
+        // A font default with a face and no size is 10pt in Word.
+        var font = read.Styles.DefaultFont!;
+        Assert.That(font.NameAscii, Is.EqualTo("Arial"));
+        Assert.That(font.NameHighAnsi, Is.EqualTo("Arial"));
+        Assert.That(font.Size, Is.EqualTo(Length.FromPoints(12)));
+        Assert.That(font.SizeComplexScript, Is.EqualTo(Length.FromPoints(12)));
+
+        // Naming a face is about Latin text. East Asian and complex-script text stay on the theme
+        // fonts, because naming nothing for them in Word moves them to Times New Roman.
+        var fonts = DocDefaults(bytes).RunPropertiesDefault!.RunPropertiesBaseStyle!.RunFonts!;
+        Assert.That(fonts.EastAsia, Is.Null);
+        Assert.That(fonts.EastAsiaTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorEastAsia));
+        Assert.That(fonts.ComplexScript, Is.Null);
+        Assert.That(fonts.ComplexScriptTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorBidi));
+    }
+
+    [Test]
+    public void SetDefaultsNamingEveryScriptReplacesTheThemeReferences()
+    {
+        using var document = Document.Create();
+        document.Styles.SetDefaults(
+            _ =>
+            {
+                _.Name = "Arial";
+                _.NameEastAsia = "MS Mincho";
+                _.NameComplexScript = "Arial";
+            });
+
+        var bytes = DocumentAssert.IsValid(document);
+
+        // Word honours a theme reference over a name for the same script, so leaving the reference
+        // in place would make the name do nothing.
+        var fonts = DocDefaults(bytes).RunPropertiesDefault!.RunPropertiesBaseStyle!.RunFonts!;
+        Assert.That(fonts.EastAsia!.Value, Is.EqualTo("MS Mincho"));
+        Assert.That(fonts.EastAsiaTheme, Is.Null);
+        Assert.That(fonts.ComplexScript!.Value, Is.EqualTo("Arial"));
+        Assert.That(fonts.ComplexScriptTheme, Is.Null);
+    }
+
+    [Test]
+    public void SetDefaultsWithOnlyTheSpaceAfterKeepsTheLine()
     {
         using var document = Document.Create();
         document.Styles.SetDefaults(paragraph: _ => _.SpaceAfter = 0);
@@ -125,16 +170,133 @@ public class NewDocumentTests
         var bytes = DocumentAssert.IsValid(document);
         using var read = DocumentView.Open(bytes);
 
-        // Exactly what this call wrote before a new document stated any defaults, so a caller who
-        // relied on it gets the single spacing they had rather than gaining Word's 1.16 line.
+        // A paragraph default that states only the space after is single-spaced in Word.
         var paragraph = read.Styles.DefaultParagraphFormat!;
         Assert.That(paragraph.SpaceAfter, Is.EqualTo(Length.Zero));
-        Assert.That(paragraph.LineSpacingMultiple, Is.Null);
-        Assert.That(paragraph.LineSpacingRule, Is.Null);
+        Assert.That(paragraph.LineSpacingRule, Is.EqualTo(LineSpacingRule.Multiple));
+        Assert.That(paragraph.LineSpacingMultiple, Is.EqualTo(278d / 240));
 
+        // The font half was not given, so it is untouched.
         var font = read.Styles.DefaultFont!;
         Assert.That(font.Name, Is.EqualTo("Calibri"));
         Assert.That(font.Size, Is.EqualTo(Length.FromPoints(12)));
+    }
+
+    [Test]
+    public void SetDefaultsCanStillAskForSingleSpacing()
+    {
+        using var document = Document.Create();
+        document.Styles.SetDefaults(
+            paragraph: _ =>
+            {
+                _.SpaceAfter = 0;
+                _.LineSpacingMultiple = 1;
+            });
+
+        using var read = DocumentView.Open(DocumentAssert.IsValid(document));
+        var paragraph = read.Styles.DefaultParagraphFormat!;
+        Assert.That(paragraph.SpaceAfter, Is.EqualTo(Length.Zero));
+        Assert.That(paragraph.LineSpacingRule, Is.EqualTo(LineSpacingRule.Multiple));
+        Assert.That(paragraph.LineSpacingMultiple, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void SetDefaultsPutsWhatItAddsWhereTheSchemaSays()
+    {
+        using var document = Document.Create();
+        // Bold and colour go between the rFonts and the sz already there, and lang after them.
+        document.Styles.SetDefaults(
+            _ =>
+            {
+                _.Language = "en-AU";
+                _.Color = Color.Parse("FF0000");
+                _.Bold = Toggle.On;
+            });
+
+        var bytes = DocumentAssert.IsValid(document);
+        var children = DocDefaults(bytes).RunPropertiesDefault!.RunPropertiesBaseStyle!.ChildElements
+            .Select(_ => _.LocalName);
+        Assert.That(children, Is.EqualTo(["rFonts", "b", "color", "sz", "szCs", "lang"]));
+    }
+
+    [Test]
+    public void SetDefaultsMergesOntoATemplatesOwnDefaults()
+    {
+        // What Word 2016 writes into a blank document: faces through the theme, 11pt, and spacing
+        // that also states the space after as automatic. A hanging indent is added so the
+        // first-line indent below has something to displace.
+        var docDefaults = new W.DocDefaults
+        {
+            RunPropertiesDefault = new()
+            {
+                RunPropertiesBaseStyle = new()
+                {
+                    RunFonts = new()
+                    {
+                        AsciiTheme = W.ThemeFontValues.MinorHighAnsi,
+                        HighAnsiTheme = W.ThemeFontValues.MinorHighAnsi,
+                        EastAsiaTheme = W.ThemeFontValues.MinorHighAnsi,
+                        ComplexScriptTheme = W.ThemeFontValues.MinorBidi
+                    },
+                    FontSize = new()
+                    {
+                        Val = "22"
+                    }
+                }
+            },
+            ParagraphPropertiesDefault = new()
+            {
+                ParagraphPropertiesBaseStyle = new()
+                {
+                    SpacingBetweenLines = new()
+                    {
+                        After = "160",
+                        AfterAutoSpacing = true,
+                        Line = "259",
+                        LineRule = W.LineSpacingRuleValues.Auto
+                    },
+                    Indentation = new()
+                    {
+                        Hanging = "360"
+                    }
+                }
+            }
+        };
+
+        using var document = Document.OpenForAppend(Template(null, docDefaults));
+        document.Styles.SetDefaults(
+            font => font.Name = "Arial",
+            paragraph =>
+            {
+                paragraph.SpaceAfter = 0;
+                paragraph.FirstLineIndent = Length.FromPoints(36);
+            });
+
+        var bytes = DocumentAssert.IsValid(document);
+        var defaults = DocDefaults(bytes);
+
+        // The face is stated for Latin text, so the theme references for it go: Word would honour
+        // them over the name. The template's own references for the other scripts stay.
+        var fonts = defaults.RunPropertiesDefault!.RunPropertiesBaseStyle!.RunFonts!;
+        Assert.That(fonts.Ascii!.Value, Is.EqualTo("Arial"));
+        Assert.That(fonts.HighAnsi!.Value, Is.EqualTo("Arial"));
+        Assert.That(fonts.AsciiTheme, Is.Null);
+        Assert.That(fonts.HighAnsiTheme, Is.Null);
+        Assert.That(fonts.EastAsiaTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorHighAnsi));
+        Assert.That(fonts.ComplexScriptTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorBidi));
+        Assert.That(defaults.RunPropertiesDefault.RunPropertiesBaseStyle.FontSize!.Val!.Value, Is.EqualTo("22"));
+
+        // Automatic spacing would win over the zero, so stating the space after removes it.
+        var spacing = defaults.ParagraphPropertiesDefault!.ParagraphPropertiesBaseStyle!.SpacingBetweenLines!;
+        Assert.That(spacing.After!.Value, Is.EqualTo("0"));
+        Assert.That(spacing.AfterAutoSpacing, Is.Null);
+        Assert.That(spacing.Line!.Value, Is.EqualTo("259"));
+        Assert.That(spacing.LineRule!.Value, Is.EqualTo(W.LineSpacingRuleValues.Auto));
+
+        // First-line and hanging are one slot, so stating one removes the other.
+        var indentation = defaults.ParagraphPropertiesDefault.ParagraphPropertiesBaseStyle.Indentation!;
+        Assert.That(indentation.FirstLine!.Value, Is.EqualTo("720"));
+        Assert.That(indentation.Hanging, Is.Null);
     }
 
     [Test]
@@ -248,9 +410,17 @@ public class NewDocumentTests
         }
     }
 
-    // A document produced by something other than this library, stating no styles and only the
-    // settings given.
-    static byte[] Template(W.Settings? settings)
+    static W.DocDefaults DocDefaults(byte[] bytes)
+    {
+        using var stream = new MemoryStream(bytes);
+        using var package = WordprocessingDocument.Open(stream, false);
+        var styles = package.MainDocumentPart!.StyleDefinitionsPart!.Styles!;
+        return (W.DocDefaults) styles.GetFirstChild<W.DocDefaults>()!.CloneNode(true);
+    }
+
+    // A document produced by something other than this library, stating only the settings and
+    // document defaults given.
+    static byte[] Template(W.Settings? settings, W.DocDefaults? docDefaults = null)
     {
         var stream = new MemoryStream();
         using (var package = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document))
@@ -260,6 +430,11 @@ public class NewDocumentTests
             if (settings != null)
             {
                 main.AddNewPart<DocumentSettingsPart>().Settings = settings;
+            }
+
+            if (docDefaults != null)
+            {
+                main.AddNewPart<StyleDefinitionsPart>().Styles = new(docDefaults);
             }
         }
 

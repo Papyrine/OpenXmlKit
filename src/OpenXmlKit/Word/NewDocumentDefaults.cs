@@ -13,9 +13,10 @@ namespace OpenXmlKit.Word;
 /// <see cref="BuiltInStyleDefinitions"/> are Word's own and assume them.
 /// <para>
 /// Word substitutes per half: a styles part with <c>rPrDefault</c> but no <c>pPrDefault</c> still
-/// gets Word's paragraph values, and the reverse. Stating both halves as Word's values is what lets
-/// <see cref="Styles.SetDefaults"/> keep replacing the half it is given without changing how the
-/// other half looks.
+/// gets Word's paragraph values, and the reverse, but a half that is present is read as stated —
+/// an <c>rPrDefault</c> with no <c>sz</c> is 10pt, and one with no face is Times New Roman.
+/// <see cref="Styles.SetDefaults"/> therefore merges what it is given onto these values rather
+/// than replacing the half, so a caller who sets only the size keeps the face, and the reverse.
 /// </para>
 /// <para>
 /// East Asian and complex-script text is not given a face: Word's fallback for those is the theme's

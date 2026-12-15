@@ -154,6 +154,7 @@ src/OpenXmlKit/
     TableStyleConditional.cs TableStyleArea.cs conditional table style formatting (tblStylePr)
     FormattingResolver.cs                      the read-side cascade
     Map.cs Toggles.cs WidthElement.cs Images.cs  internal converters
+    PropertiesOverlay.cs                       merges stated properties onto existing ones
     Reading/                                   the read API: *View types and I*View interfaces
 src/OpenXmlKit.Tests/    NUnit; DocumentAssert.IsValid runs OpenXmlValidator on everything
 src/AliasCheck/          compile-only proof that alias mode works
@@ -228,9 +229,17 @@ imported, for the same reason.
   `minorBidi`) for East Asian and complex-script text, because Word's fallback there is the theme
   font and naming a face moves that text to Times New Roman. Word substitutes **per half**: a
   missing `rPrDefault` or `pPrDefault` gets those same values, while a present one is read as
-  stated, so an `rPrDefault` with no `sz` is 10pt. That is why `Styles.SetDefaults` replaces the
-  half it is given rather than merging into it. A caller of `SetDefaults` gets the same document as
-  before this was written, and merging would change it. `OpenForAppend` writes none of this.
+  stated, so an `rPrDefault` with no `sz` is 10pt and one with no face is Times New Roman. That
+  is why `Styles.SetDefaults` merges onto the half rather than replacing it. It used to replace,
+  so that callers from before these defaults existed got the same document. That meant a caller
+  who set only the size lost the Calibri `rFonts`, and Word showed Times New Roman while Morph
+  showed a sans face, so snapshots hid it. `OpenForAppend` writes none of this.
+- **The defaults merge on elements, not through the model** (`PropertiesOverlay`). `Font` has no
+  theme font references, so reading `rPrDefault` into one and writing it back would drop
+  `eastAsiaTheme`/`cstheme`. Most children replace their namesake. `rFonts`, `lang`, `u`,
+  `spacing` and `ind` merge attribute by attribute, and stating an attribute removes the ones Word
+  would honour over it. `ascii` removes `asciiTheme`, `after` removes `afterAutospacing` and
+  `afterLines`, and `firstLine` removes `hanging`.
 - **A new document has a settings part, carrying `compatibilityMode` 15**, or Word opens it in
   Word 2007 mode. Anything added to settings goes through `SchemaOrder.Place`: `CT_Settings` has
   no typed properties past its 21st child, and `w:evenAndOddHeaders` used to be appended after the
