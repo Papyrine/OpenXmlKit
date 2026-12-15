@@ -129,14 +129,12 @@ public class TableSeparatorTests
     public void HeadersAndFootersDoTheSame()
     {
         using var document = Document.Create();
-        // Tables flushed before they go in: the document does not flush header and footer
-        // content itself, which is a separate problem from where the separator goes.
         var header = document.Body.Section.AddHeader();
-        header.AppendElement(Table.Create().Row("logo").ToOpenXml());
+        header.AddTable(_ => _.Row("logo"));
         header.Paragraph("after");
 
         var footer = document.Body.Section.AddFooter();
-        footer.AppendElement(Table.Create().Row("page").ToOpenXml());
+        footer.AddTable(_ => _.Row("page"));
 
         Assert.That(Blocks(header.ToOpenXml()), Is.EqualTo(["table", "after"]));
         Assert.That(Blocks(footer.ToOpenXml()), Is.EqualTo(["table", "empty"]));

@@ -145,6 +145,7 @@ src/OpenXmlKit/
     Body.cs BlockContainer.cs HeaderFooter.cs  block content containers
     Paragraph.cs Paragraph.Content.cs Run.cs   inline content; images, links, fields, footnotes
     Table.cs Row.cs Cell.cs                    tables
+    BlockAppender.cs                           the provisional empty paragraph after a table
     Font.cs ParagraphFormat.cs CellFormat.cs   format objects (+ .Merge.cs partials)
     RowFormat.cs TableFormat.cs PageSetup.cs
     Border.cs Borders.cs Shading.cs TabStops.cs
@@ -234,14 +235,21 @@ imported, for the same reason.
   Word 2007 mode. Anything added to settings goes through `SchemaOrder.Place`: `CT_Settings` has
   no typed properties past its 21st child, and `w:evenAndOddHeaders` used to be appended after the
   `w:compat` this now writes.
-- **The empty paragraph after a table is provisional.** `BlockContainer` remembers the one it
-  inserted and removes it if a paragraph is appended next. Otherwise it renders as a blank line
-  above the paragraph. It removes it only while it is still empty and still the last block,
-  so it never removes an empty paragraph a caller added. A raw `w:tbl` through `AppendElement` gets
-  one too, and `Body.AddSection` goes through the same path so a section break can take its place.
+- **The empty paragraph after a table is provisional, and `BlockAppender` is its one home.** It
+  remembers the one it inserted and removes it if a paragraph is appended next. Otherwise it
+  renders as a blank line above the paragraph. It removes it only while it is still empty and
+  still the last block, so it never removes an empty paragraph a caller added. A raw `w:tbl`
+  through `AppendElement` gets one too. Everything that holds block content appends through it:
+  `BlockContainer` (body, headers, footers, footnotes) and `Cell`. `BlockContainer` builds it over
+  its virtual `Insert`, so the body's section properties stay last, and `Body.AddSection` appends
+  its break paragraph through the same path so a section break can take the separator's place.
+  `TableSeparatorTests` and `NestedTableTests` pin the rules.
 - **A cell must contain a paragraph and must not end on a table**; both are repaired in
   `Cell.Flush`. `Cell.Container` deliberately skips that repair, because the cursor builder writes
   into a cell after opening it and the repair would leave an empty paragraph above everything.
+  The gap between two nested tables is not the end of the cell, so `Cell.Flush` cannot see it, and
+  two `w:tbl` back to back are read as one table with all the rows. That is why `Cell` goes through
+  `BlockAppender` too, although it is not a `BlockContainer`.
 - **`tblLook` is invalid inside a style's `tblPr`** (`CT_TblPrBase` has no such child), which is why
   `TableFormat.ToStyleProperties` exists alongside `ToProperties`.
 - **A first-page or even-page header needs its section flag** (`titlePg`, `evenAndOddHeaders`) or
@@ -257,8 +265,9 @@ imported, for the same reason.
   so a reader that only looks at the paragraph's direct children drops the link text — silently,
   and all the way up through `DocumentView.Text`. `Runs` still means the direct children; only
   `Text` changed. `BlockContainerView.Text` includes tables for the same reason. `TextTests` pins
-  both. The trailing empty paragraph Word requires after a table shows up as a blank line, and is
-  reported rather than trimmed: a blank line a caller put there deliberately looks identical.
+  both. The empty paragraph `BlockAppender` keeps after a table (before another table, or at the
+  end of a container) shows up as a blank line, and is reported rather than trimmed: a blank line
+  a caller put there deliberately looks identical.
 - **Cell margins are emitted as `w:start`/`w:end`, and that is correct.** Both pairs are in
   `CT_TcMar` and `CT_TblCellMar` — `start`/`end` are the Office 2010+ form, `left`/`right` the
   legacy one. Verified against Word 16.0: it reports identical padding for either, and on save it

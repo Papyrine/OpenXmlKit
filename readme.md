@@ -280,7 +280,8 @@ estate an afternoon before it was written down.
   stays only until something takes its place. A paragraph appended next replaces it, so a heading
   under a table does not sit a blank line lower. Another table, or the end of the container, keeps
   it. A raw `w:tbl` passed to `AppendElement` is handled the same way, and an empty paragraph you
-  add yourself is never removed.
+  add yourself is never removed. A table nested in a cell gets the same treatment, so two in a row
+  stay two tables.
 
 
 ## Name collisions
