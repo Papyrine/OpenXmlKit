@@ -138,6 +138,7 @@ public partial class Paragraph
     public Paragraph AppendElement(OpenXmlElement child)
     {
         element.AppendChild(child);
+        PartRelationships.MoveInto(child);
         return this;
     }
 

@@ -144,6 +144,7 @@ src/OpenXmlKit/
     NewDocumentDefaults.cs                     docDefaults and compat mode written by Create
     Body.cs BlockContainer.cs HeaderFooter.cs  block content containers
     Paragraph.cs Paragraph.Content.cs Run.cs   inline content; images, links, fields, footnotes
+    PartRelationships.cs                       keeps relationships on the part content is in
     Table.cs Row.cs Cell.cs                    tables
     BlockAppender.cs                           the provisional empty paragraph after a table
     Font.cs ParagraphFormat.cs CellFormat.cs   format objects (+ .Merge.cs partials)
@@ -196,7 +197,7 @@ imported, for the same reason.
   byte-identical between runs — the zip entries carry their own timestamps, written below the SDK —
   and a consumer that needs that adds `DeterministicIoPackaging`, as the rest of the estate does.
   `DeterminismTests` pins both halves of this, including the limit.
-- **Pinned is not the same as counted from zero.** `rImage{n}` skips any id the main part already
+- **Pinned is not the same as counted from zero.** `rImage{n}` skips any id the part already
   uses (parts, hyperlinks, external targets), and drawing ids (`wp:docPr`) continue past the
   largest one in the body, headers, footers, footnotes, endnotes and comments, scanned on the first
   picture added. Both used to start at zero, so a picture added to an opened document, or after
@@ -205,6 +206,17 @@ imported, for the same reason.
 
 ## Non-obvious gotchas
 
+- **A relationship belongs to the part the content is in.** `r:embed` and a hyperlink's `r:id`
+  resolve against the part that declares them, so a picture in a header needs its relationship on
+  the header part. `AddImage` and `AddLink` used to register on the main part wherever the
+  paragraph was, which is a broken image in Word. They now go through
+  `PartRelationships.OwnerOf`. A paragraph or table built standalone has no part yet and registers
+  with the main part. So does raw content from OpenXmlHtml. Every append point (`BlockAppender`,
+  `Paragraph.AppendElement`, `Run.AppendElement`) calls `PartRelationships.MoveInto`, which moves
+  what the content refers to into the header, footer or note it lands in. It moves only an id the
+  destination lacks and the main part has, and the main part keeps its relationship while the body
+  still uses it. The validator does catch a missing relationship, but no test put a picture in a
+  header until `PartRelationshipTests`.
 - **`OpenXmlPackage.Clone` does not carry core properties.** Title, author and dates live outside
   the part graph it copies, and losing them is silent — the document opens fine with a blank
   properties dialog. `Document.CopyTo` puts them back by hand.

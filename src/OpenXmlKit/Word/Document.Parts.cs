@@ -24,34 +24,27 @@ public sealed partial class Document
     readonly List<FootnoteBody> footnoteBodies = [];
 
     /// <summary>
-    /// The next free <c>rImage{n}</c> relationship id on the main part.
+    /// The next free <c>rImage{n}</c> relationship id on <paramref name="part"/>.
     /// </summary>
     /// <remarks>
     /// Pinned rather than generated, so the same content produces the same package on every
-    /// machine and a byte comparison between two runs stays meaningful. An id the main part
-    /// already uses is skipped rather than taken: an opened document, or content another library
-    /// appended, can hold <c>rImage1</c> already, and adding a part under an id in use silently
-    /// replaces the picture that was there.
+    /// machine and a byte comparison between two runs stays meaningful. An id the part already
+    /// uses is skipped rather than taken: an opened document, or content another library appended,
+    /// can hold <c>rImage1</c> already, and adding a part under an id in use silently replaces the
+    /// picture that was there. One counter serves every part — main, headers, footers, notes — so
+    /// an id names one picture across the whole document.
     /// </remarks>
-    internal string NextImageRelationshipId()
+    internal string NextImageRelationshipId(OpenXmlPartContainer part)
     {
         string id;
         do
         {
             id = "rImage" + (++nextImageIndex).ToString(CultureInfo.InvariantCulture);
         }
-        while (IsRelationshipIdInUse(id));
+        while (PartRelationships.IsIdInUse(part, id));
 
         return id;
     }
-
-    // Every kind of relationship shares the one id space: a part, an external target, a hyperlink
-    // and a data part reference.
-    bool IsRelationshipIdInUse(string id) =>
-        MainPart.Parts.Any(_ => _.RelationshipId == id) ||
-        MainPart.ExternalRelationships.Any(_ => _.Id == id) ||
-        MainPart.HyperlinkRelationships.Any(_ => _.Id == id) ||
-        MainPart.DataPartReferenceRelationships.Any(_ => _.Id == id);
 
     /// <summary>
     /// Drawing ids have to be unique within the document, and Word treats zero as unset.

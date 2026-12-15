@@ -105,6 +105,7 @@ public class Run
     public Run AppendElement(OpenXmlElement child)
     {
         element.AppendChild(child);
+        PartRelationships.MoveInto(child);
         return this;
     }
 
