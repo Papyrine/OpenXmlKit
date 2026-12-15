@@ -53,8 +53,15 @@ public class HeaderFooter :
     }
 
     /// <summary>
-    /// The underlying OpenXML element.
+    /// The underlying OpenXML element, with any pending formatting applied.
     /// </summary>
-    public OpenXmlElement ToOpenXml() =>
-        element;
+    /// <remarks>
+    /// Flushes the whole document rather than just this container, as <see cref="Body.ToOpenXml"/>
+    /// does, because the cursor builder may still have a paragraph or a table open in it.
+    /// </remarks>
+    public OpenXmlElement ToOpenXml()
+    {
+        Document?.Flush();
+        return element;
+    }
 }

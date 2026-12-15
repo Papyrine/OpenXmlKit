@@ -123,6 +123,15 @@ instead and silently lost anything added after the wrapper was first inserted.
 Flushing is idempotent — properties are rebuilt wholesale rather than patched — because reading an
 element flushes it and a caller may keep editing afterwards.
 
+**Anything that hands out a container has to keep it.** The elements go into the tree either way,
+so a wrapper nothing holds produces a document that looks right until its formatting is checked.
+Headers and footers were exactly that until `Section` started keeping the `HeaderFooter`s it
+creates: paragraph styles and alignment never landed, and a header table had no `tblPr` or
+`tblGrid`, which the validator rejects. The chain is `Document` → every cached `Section` (including
+one `AddSection` has moved past, which still owns its headers) → its headers and footers.
+Footnotes are the exception that is flushed eagerly instead, inside `Document.AddFootnote`.
+`HeaderFooterTests` pins this.
+
 ### Layout
 
 ```
