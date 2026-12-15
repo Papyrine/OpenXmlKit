@@ -43,8 +43,8 @@ public class PartRelationshipTests
         // The read side resolves against the part the content is in, so this is the check that
         // each picture and link reaches what it points at.
         using var read = DocumentView.Open(bytes);
-        Assert.That(ImagesByContainer(read), Is.EqualTo(new[] { header, cell, footer, footnote }));
-        Assert.That(UrlsByContainer(read), Is.EqualTo(new[] { url, url, url }));
+        Assert.That(ImagesByContainer(read), Is.EqualTo([header, cell, footer, footnote]));
+        Assert.That(UrlsByContainer(read), Is.EqualTo([url, url, url]));
     }
 
     [Test]
@@ -70,8 +70,8 @@ public class PartRelationshipTests
         }
 
         using var read = DocumentView.Open(bytes);
-        Assert.That(ImagesByContainer(read), Is.EqualTo(new[] { png }));
-        Assert.That(UrlsByContainer(read), Is.EqualTo(new[] { url }));
+        Assert.That(ImagesByContainer(read), Is.EqualTo([png]));
+        Assert.That(UrlsByContainer(read), Is.EqualTo([url]));
     }
 
     [Test]
@@ -87,7 +87,7 @@ public class PartRelationshipTests
         var bytes = DocumentAssert.IsValid(document);
 
         using var read = DocumentView.Open(bytes);
-        Assert.That(ImagesByContainer(read), Is.EqualTo(new[] { png }));
+        Assert.That(ImagesByContainer(read), Is.EqualTo([png]));
     }
 
     [Test]
@@ -114,7 +114,7 @@ public class PartRelationshipTests
         }
 
         using var read = DocumentView.Open(bytes);
-        Assert.That(ImagesByContainer(read), Is.EqualTo(new[] { png, png }));
+        Assert.That(ImagesByContainer(read), Is.EqualTo([png, png]));
     }
 
     static void PictureAndLink(Paragraph paragraph, Document document, byte[] png)

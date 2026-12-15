@@ -14,3 +14,4 @@ global using OpenXmlKit.Word;
 // types — see buildTransitive/OpenXmlKit.props.
 global using W = DocumentFormat.OpenXml.Wordprocessing;
 global using System.Text;
+global using DocumentFormat.OpenXml.Validation;
