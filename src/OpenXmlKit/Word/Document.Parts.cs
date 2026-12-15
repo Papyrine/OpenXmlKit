@@ -1,3 +1,5 @@
+using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
+
 namespace OpenXmlKit.Word;
 
 /// <summary>
@@ -12,7 +14,7 @@ namespace OpenXmlKit.Word;
 public sealed partial class Document
 {
     int nextImageIndex;
-    uint nextDrawingId;
+    uint? lastDrawingId;
     int nextBookmarkId = -1;
     int nextFootnoteId = -1;
 
@@ -21,16 +23,71 @@ public sealed partial class Document
     // and carry on after AddFootnote returns — formatting set then has to land like anywhere else.
     readonly List<FootnoteBody> footnoteBodies = [];
 
-    // Pinned rather than generated, so the same content produces the same package on every machine
-    // and a byte comparison between two runs stays meaningful.
-    internal string NextImageRelationshipId() =>
-        "rImage" + (++nextImageIndex).ToString(CultureInfo.InvariantCulture);
+    /// <summary>
+    /// The next free <c>rImage{n}</c> relationship id on the main part.
+    /// </summary>
+    /// <remarks>
+    /// Pinned rather than generated, so the same content produces the same package on every
+    /// machine and a byte comparison between two runs stays meaningful. An id the main part
+    /// already uses is skipped rather than taken: an opened document, or content another library
+    /// appended, can hold <c>rImage1</c> already, and adding a part under an id in use silently
+    /// replaces the picture that was there.
+    /// </remarks>
+    internal string NextImageRelationshipId()
+    {
+        string id;
+        do
+        {
+            id = "rImage" + (++nextImageIndex).ToString(CultureInfo.InvariantCulture);
+        }
+        while (IsRelationshipIdInUse(id));
+
+        return id;
+    }
+
+    // Every kind of relationship shares the one id space: a part, an external target, a hyperlink
+    // and a data part reference.
+    bool IsRelationshipIdInUse(string id) =>
+        MainPart.Parts.Any(_ => _.RelationshipId == id) ||
+        MainPart.ExternalRelationships.Any(_ => _.Id == id) ||
+        MainPart.HyperlinkRelationships.Any(_ => _.Id == id) ||
+        MainPart.DataPartReferenceRelationships.Any(_ => _.Id == id);
 
     /// <summary>
     /// Drawing ids have to be unique within the document, and Word treats zero as unset.
     /// </summary>
-    internal uint NextDrawingId() =>
-        ++nextDrawingId;
+    /// <remarks>
+    /// The first call scans for the largest id already there and continues past it, so an opened
+    /// document's pictures, and drawings appended as raw elements before the first picture is
+    /// added, keep their ids to themselves.
+    /// </remarks>
+    internal uint NextDrawingId()
+    {
+        var next = (lastDrawingId ?? LargestDrawingId()) + 1;
+        lastDrawingId = next;
+        return next;
+    }
+
+    // The id is unique across the document rather than per part, so every part that can hold a
+    // drawing is looked at, not just the body.
+    uint LargestDrawingId()
+    {
+        OpenXmlPartRootElement?[] roots =
+        [
+            MainPart.Document,
+            ..MainPart.HeaderParts.Select(_ => _.Header),
+            ..MainPart.FooterParts.Select(_ => _.Footer),
+            MainPart.FootnotesPart?.Footnotes,
+            MainPart.EndnotesPart?.Endnotes,
+            MainPart.WordprocessingCommentsPart?.Comments
+        ];
+
+        return roots
+            .SelectMany(_ => _?.Descendants<DW.DocProperties>() ?? [])
+            .Select(_ => _.Id?.Value ?? 0)
+            .DefaultIfEmpty(0U)
+            .Max();
+    }
 
     internal int NextBookmarkId()
     {

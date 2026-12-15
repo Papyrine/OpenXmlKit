@@ -196,6 +196,12 @@ imported, for the same reason.
   byte-identical between runs — the zip entries carry their own timestamps, written below the SDK —
   and a consumer that needs that adds `DeterministicIoPackaging`, as the rest of the estate does.
   `DeterminismTests` pins both halves of this, including the limit.
+- **Pinned is not the same as counted from zero.** `rImage{n}` skips any id the main part already
+  uses (parts, hyperlinks, external targets), and drawing ids (`wp:docPr`) continue past the
+  largest one in the body, headers, footers, footnotes, endnotes and comments, scanned on the first
+  picture added. Both used to start at zero, so a picture added to an opened document, or after
+  OpenXmlHtml had appended its own `rImage1`, silently replaced the part already there.
+  `ImageIdTests` pins both.
 
 ## Non-obvious gotchas
 
