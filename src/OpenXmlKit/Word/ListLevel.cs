@@ -67,7 +67,7 @@ public class ListLevel :
 
     internal static ListLevel Read(W.Level source)
     {
-        var level = new ListLevel((int) (source.LevelIndex?.Value ?? 0));
+        var level = new ListLevel(source.LevelIndex?.Value ?? 0);
         level.ReadFrom(source);
         return level;
     }

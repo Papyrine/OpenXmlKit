@@ -234,20 +234,14 @@ public class NewDocumentTests
             }
             case CreateOverload.Path:
             {
-                var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.docx");
-                try
+                using var directory = new TempDirectory();
+                var path = directory.BuildPath("document.docx");
+                using (var document = Document.Create(path))
                 {
-                    using (var document = Document.Create(path))
-                    {
-                        document.Body.Paragraph("text");
-                    }
+                    document.Body.Paragraph("text");
+                }
 
-                    return File.ReadAllBytes(path);
-                }
-                finally
-                {
-                    File.Delete(path);
-                }
+                return File.ReadAllBytes(path);
             }
             default:
                 throw new ArgumentOutOfRangeException(nameof(overload), overload, null);

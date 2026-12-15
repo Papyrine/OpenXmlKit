@@ -142,8 +142,8 @@ public class ReadContentTests
         document.Body.AddParagraph("body text")
             .AddFootnote(document, _ => _.AddParagraph("note text"));
         var section = document.Body.Section;
-        section.AddHeader(HeaderFooterKind.Default).AddParagraph("header text");
-        section.AddFooter(HeaderFooterKind.Default).AddParagraph("footer text");
+        section.AddHeader().AddParagraph("header text");
+        section.AddFooter().AddParagraph("footer text");
 
         using var read = DocumentAssert.Read(document);
         var text = read.Containers.Select(_ => _.Value.Text).ToList();
