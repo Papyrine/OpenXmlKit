@@ -133,6 +133,7 @@ src/OpenXmlKit/
     Body.cs BlockContainer.cs HeaderFooter.cs  block content containers
     Paragraph.cs Paragraph.Content.cs Run.cs   inline content; images, links, fields, footnotes
     Table.cs Row.cs Cell.cs                    tables
+    BlockAppender.cs                           the provisional empty paragraph after a table
     Font.cs ParagraphFormat.cs CellFormat.cs   format objects (+ .Merge.cs partials)
     RowFormat.cs TableFormat.cs PageSetup.cs
     Border.cs Borders.cs Shading.cs TabStops.cs
@@ -212,6 +213,11 @@ imported, for the same reason.
 - **A cell must contain a paragraph and must not end on a table**; both are repaired in
   `Cell.Flush`. `Cell.Container` deliberately skips that repair, because the cursor builder writes
   into a cell after opening it and the repair would leave an empty paragraph above everything.
+  The gap between two nested tables is not the end of the cell, so `Cell.Flush` cannot see it, and
+  two `w:tbl` back to back are read as one table with all the rows. `Cell` therefore appends
+  through `BlockAppender`, which puts an empty paragraph after each nested table and takes it out
+  again if a paragraph is added next — only while it is still empty and still last, so a blank
+  line the caller added stays.
 - **`tblLook` is invalid inside a style's `tblPr`** (`CT_TblPrBase` has no such child), which is why
   `TableFormat.ToStyleProperties` exists alongside `ToProperties`.
 - **A first-page or even-page header needs its section flag** (`titlePg`, `evenAndOddHeaders`) or

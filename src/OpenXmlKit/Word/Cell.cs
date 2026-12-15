@@ -6,6 +6,7 @@ namespace OpenXmlKit.Word;
 public class Cell
 {
     readonly W.TableCell element;
+    readonly BlockAppender blocks;
     CellFormat? format;
     readonly List<Paragraph> paragraphs = [];
     readonly List<Table> tables = [];
@@ -13,8 +14,11 @@ public class Cell
     /// <summary>
     /// A cell with no content and no formatting.
     /// </summary>
-    public Cell() =>
+    public Cell()
+    {
         element = new();
+        blocks = new(element, _ => element.AppendChild(_));
+    }
 
     /// <summary>
     /// A cell holding one paragraph of plain text.
@@ -34,7 +38,7 @@ public class Cell
     public Paragraph AddParagraph(string? text = null)
     {
         var paragraph = new Paragraph(text);
-        element.AppendChild(paragraph.Element);
+        blocks.Append(paragraph.Element);
         paragraphs.Add(paragraph);
         return paragraph;
     }
@@ -66,13 +70,16 @@ public class Cell
     /// Nests a table inside the cell.
     /// </summary>
     /// <remarks>
-    /// A cell has to end with a paragraph, so one is added after the table if nothing else follows
-    /// it. Word repairs a document where a cell ends on a table, and repairing changes the layout.
+    /// An empty paragraph follows it until something else is added: a paragraph added next takes
+    /// its place, while a table added next keeps it, since two tables with nothing between them are
+    /// read as one table with all the rows. A cell left ending on the table keeps it too, since a
+    /// cell has to end with a paragraph — Word repairs a document where a cell ends on a table, and
+    /// repairing changes the layout.
     /// </remarks>
     public Table AddTable()
     {
         var table = new Table();
-        element.AppendChild(table.Element);
+        blocks.Append(table.Element);
         tables.Add(table);
         return table;
     }
@@ -134,9 +141,14 @@ public class Cell
     /// <summary>
     /// Appends an element this library does not model.
     /// </summary>
+    /// <remarks>
+    /// A raw <c>w:tbl</c> gets the same empty paragraph after it as a nested <see cref="Table"/>
+    /// does, and a raw <c>w:p</c> takes its place the same way, so content handed across the escape
+    /// hatch lays out the same as content built here.
+    /// </remarks>
     public Cell AppendElement(OpenXmlElement child)
     {
-        element.AppendChild(child);
+        blocks.Append(child);
         return this;
     }
 
@@ -165,7 +177,8 @@ public class Cell
 
         // A cell that has said nothing still needs a paragraph in it, and one that ends on a table
         // needs one after it. Neither is valid content, and Word repairs the document rather than
-        // rendering it.
+        // rendering it. A table added through this class already has its paragraph; what this
+        // catches is content written through Container or the escape hatch.
         if (!element.Elements<W.Paragraph>().Any() ||
             element.LastChild is W.Table)
         {
