@@ -129,8 +129,10 @@ Headers and footers were exactly that until `Section` started keeping the `Heade
 creates: paragraph styles and alignment never landed, and a header table had no `tblPr` or
 `tblGrid`, which the validator rejects. The chain is `Document` → every cached `Section` (including
 one `AddSection` has moved past, which still owns its headers) → its headers and footers.
-Footnotes are the exception that is flushed eagerly instead, inside `Document.AddFootnote`.
-`HeaderFooterTests` pins this.
+Footnotes had a quieter version of the same thing: `AddFootnote` flushed the body once when its
+content callback returned and then dropped it, so anything the callback kept and changed later
+was lost. `Document` now keeps every footnote body and flushes them too. `HeaderFooterTests` and
+`FootnoteTests` pin both.
 
 ### Layout
 
