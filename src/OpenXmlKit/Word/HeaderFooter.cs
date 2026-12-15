@@ -16,6 +16,9 @@ public class HeaderFooter :
         : base(footer, document) =>
         element = footer;
 
+    // The part's root, without the flush ToOpenXml does first.
+    internal OpenXmlElement Element => element;
+
     /// <summary>
     /// Adds a paragraph of plain text, optionally with a paragraph style.
     /// </summary>

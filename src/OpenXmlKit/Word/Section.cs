@@ -46,6 +46,10 @@ public class Section
     /// <see cref="Word.PageSetup.DifferentOddAndEvenPages"/> — or Word stores it and never shows it.
     /// This sets the matching flag so the header appears, rather than leaving the caller to
     /// discover the omission by its absence.
+    /// <para>
+    /// Replacing a header removes the part it replaced from the package, unless another section,
+    /// or another kind on this one, still uses it.
+    /// </para>
     /// </remarks>
     public HeaderFooter AddHeader(HeaderFooterKind kind = HeaderFooterKind.Default)
     {
@@ -60,6 +64,9 @@ public class Section
     /// <summary>
     /// Adds or replaces a footer for this section, and returns its body to write into.
     /// </summary>
+    /// <remarks>
+    /// Replacing a footer removes the part it replaced, as <see cref="AddHeader"/> does.
+    /// </remarks>
     public HeaderFooter AddFooter(HeaderFooterKind kind = HeaderFooterKind.Default)
     {
         var main = RequireDocument().MainPart;
@@ -97,12 +104,22 @@ public class Section
         where T : OpenXmlLeafElement, new()
     {
         var type = kind.ToOpenXml();
+        var replaced = new List<string>();
         foreach (var existing in element.Elements<T>().ToList())
         {
             if (TypeOf(existing) == type)
             {
                 existing.Remove();
+                if (IdOf(existing) is { } id)
+                {
+                    replaced.Add(id);
+                }
             }
+        }
+
+        foreach (var id in replaced)
+        {
+            DeleteIfUnreferenced(id);
         }
 
         var reference = new T();
@@ -121,11 +138,41 @@ public class Section
         element.PrependChild(reference);
     }
 
+    // A replaced header's part would otherwise stay in the package, related from the main part and
+    // referenced by nothing. It can still be in use, though: AddSection copies the references into
+    // the section it starts, and a template can point two kinds at one part. So it goes only once no
+    // section in the document refers to it.
+    void DeleteIfUnreferenced(string relationshipId)
+    {
+        var owner = RequireDocument();
+        var inUse = owner.Root
+            .Descendants<W.SectionProperties>()
+            .SelectMany(_ => _.ChildElements)
+            .Any(_ => IdOf(_) == relationshipId);
+        if (inUse ||
+            !owner.MainPart.TryGetPartById(relationshipId, out var part))
+        {
+            return;
+        }
+
+        // The wrapper that wrote into it has nothing left to flush into.
+        headersAndFooters.RemoveAll(_ => ReferenceEquals(_.Element, part.RootElement));
+        owner.MainPart.DeletePart(part);
+    }
+
     static W.HeaderFooterValues? TypeOf(OpenXmlElement element) =>
         element switch
         {
             W.HeaderReference header => header.Type?.Value,
             W.FooterReference footer => footer.Type?.Value,
+            _ => null
+        };
+
+    static string? IdOf(OpenXmlElement element) =>
+        element switch
+        {
+            W.HeaderReference header => header.Id?.Value,
+            W.FooterReference footer => footer.Id?.Value,
             _ => null
         };
 

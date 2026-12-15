@@ -151,6 +151,131 @@ public class HeaderFooterTests
         Assert.That(element.Descendants<W.ParagraphStyleId>().Single().Val?.Value, Is.EqualTo("Header"));
     }
 
+    [Test]
+    public void ReplacingAHeaderOrFooterRemovesThePartItReplaced()
+    {
+        using var document = Document.Create();
+        var section = document.Body.Section;
+        var replaced = section.AddHeader();
+        replaced.Paragraph("first header");
+        section.AddFooter().Paragraph("first footer");
+        section.AddHeader().Paragraph("second header");
+        section.AddFooter().Paragraph("second footer");
+        document.Body.Paragraph("Body.");
+
+        // Writing into a header after it has been replaced reaches nothing, and breaks nothing.
+        replaced.AddParagraph("late").Alignment(ParagraphAlignment.Center);
+
+        var bytes = DocumentAssert.IsValid(document);
+        Assert.That(PartCount<HeaderPart>(bytes), Is.EqualTo(1));
+        Assert.That(PartCount<FooterPart>(bytes), Is.EqualTo(1));
+
+        using var read = DocumentView.Open(bytes);
+        var sectionView = read.Sections.Single();
+        Assert.That(sectionView.Headers.Single().Value.Text, Is.EqualTo("second header"));
+        Assert.That(sectionView.Footers.Single().Value.Text, Is.EqualTo("second footer"));
+    }
+
+    [Test]
+    public void ReplacingOneKindLeavesTheOthers()
+    {
+        using var document = Document.Create();
+        var section = document.Body.Section;
+        section.AddHeader().Paragraph("every page");
+        section.AddHeader(HeaderFooterKind.First).Paragraph("first draft");
+        section.AddHeader(HeaderFooterKind.First).Paragraph("cover");
+        document.Body.Paragraph("Body.");
+
+        var bytes = DocumentAssert.IsValid(document);
+        Assert.That(PartCount<HeaderPart>(bytes), Is.EqualTo(2));
+
+        using var read = DocumentView.Open(bytes);
+        var headers = read.Sections.Single().Headers.ToDictionary(_ => _.Key, _ => _.Value.Text);
+        Assert.That(headers[HeaderFooterKind.Default], Is.EqualTo("every page"));
+        Assert.That(headers[HeaderFooterKind.First], Is.EqualTo("cover"));
+    }
+
+    [Test]
+    public void AHeaderAnEarlierSectionStillUsesIsKept()
+    {
+        using var document = Document.Create();
+        document.Body.Section.AddHeader().Paragraph("shared");
+        document.Body.Paragraph("First section.");
+
+        // A new section starts with the references of the one before it, so replacing its header
+        // takes the reference away from it alone; the first section is still using the part.
+        document.Body.AddSection().AddHeader().Paragraph("second");
+        document.Body.Paragraph("Second section.");
+
+        var bytes = DocumentAssert.IsValid(document);
+        Assert.That(PartCount<HeaderPart>(bytes), Is.EqualTo(2));
+
+        using var read = DocumentView.Open(bytes);
+        var sections = read.Sections.ToList();
+        Assert.That(sections[0].Headers.Single().Value.Text, Is.EqualTo("shared"));
+        Assert.That(sections[1].Headers.Single().Value.Text, Is.EqualTo("second"));
+    }
+
+    [Test]
+    public void APartAnotherKindStillPointsAtIsKept()
+    {
+        using var document = Document.Create();
+        var section = document.Body.Section;
+        section.AddHeader().Paragraph("shared");
+        document.Body.Paragraph("Body.");
+
+        // One part serving two kinds, as a template can have it: the first page uses the same
+        // header as every other page.
+        var properties = section.ToOpenXml();
+        var shared = properties.Elements<W.HeaderReference>().Single().Id!.Value;
+        properties.PrependChild(
+            new W.HeaderReference
+            {
+                Type = W.HeaderFooterValues.First,
+                Id = shared
+            });
+        section.PageSetup.DifferentFirstPage = true;
+
+        section.AddHeader().Paragraph("every page");
+
+        var bytes = DocumentAssert.IsValid(document);
+        Assert.That(PartCount<HeaderPart>(bytes), Is.EqualTo(2));
+
+        using var read = DocumentView.Open(bytes);
+        var headers = read.Sections.Single().Headers.ToDictionary(_ => _.Key, _ => _.Value.Text);
+        Assert.That(headers[HeaderFooterKind.First], Is.EqualTo("shared"));
+        Assert.That(headers[HeaderFooterKind.Default], Is.EqualTo("every page"));
+    }
+
+    [Test]
+    public void ReplacingATemplatesHeaderRemovesItsPart()
+    {
+        byte[] template;
+        using (var source = Document.Create())
+        {
+            source.Body.Section.AddHeader().Paragraph("template header");
+            source.Body.Paragraph("Template body.");
+            template = source.ToArray();
+        }
+
+        using var document = Document.OpenForAppend(template);
+        document.Body.Section.AddHeader().Paragraph("replacement");
+
+        var bytes = DocumentAssert.IsValid(document);
+        Assert.That(PartCount<HeaderPart>(bytes), Is.EqualTo(1));
+
+        using var read = DocumentView.Open(bytes);
+        Assert.That(read.Sections.Single().Headers.Single().Value.Text, Is.EqualTo("replacement"));
+    }
+
+    static int PartCount<T>(byte[] bytes)
+        where T : OpenXmlPart
+    {
+        using var stream = new MemoryStream(bytes);
+        using var package = WordprocessingDocument.Open(stream, false);
+        return package.MainDocumentPart!.GetPartsOfType<T>().Count();
+    }
+
     static void Fill(HeaderFooter container, string styleId) =>
         container
             .Paragraph("OFFICIAL", styleId)

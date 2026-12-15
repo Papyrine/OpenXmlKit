@@ -256,6 +256,12 @@ imported, for the same reason.
   Word stores it and never renders it. `Section.AddHeader` sets the flag rather than leaving the
   caller to discover the omission by its absence. The odd/even switch is document-scoped, not
   per-section, so it goes in the settings part.
+- **A header part can be in use by more than one reference.** `Body.AddSection` copies the current
+  references into the section it starts, so both sections point at the same part, and a template
+  can point two kinds at one part. Replacing a header therefore deletes the old part only once no
+  `sectPr` in the document refers to it; deleting on replace alone would leave the earlier section
+  with a reference to a part that is gone. Before this, a replaced part was never deleted at all,
+  and stayed in the package related from the main part.
 - **Word bookmark names** must start with a letter, allow only letters, digits and underscores, and
   cap at 40 characters. A name that breaks the rules is dropped without a warning and every
   cross-reference to it renders as an error. `Bookmarks.Sanitise` handles the mechanical part, but
