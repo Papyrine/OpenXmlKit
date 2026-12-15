@@ -264,6 +264,23 @@ estate an afternoon before it was written down.
 - **Built-in styles.** Word carries `TableGrid`, `Heading1` and the rest at application level and
   only writes them into a document when a user inserts something that uses them, so a generated
   document that names one renders unstyled. `Styles.EnsureBuiltIn` supplies the definitions.
+- **Document defaults.** A document that states no `docDefaults` is laid out with whatever each
+  viewer substitutes, and they disagree: Word uses Calibri 12pt with 8pt after every paragraph and
+  a 1.16 line, and other renderers pick other values. `Document.Create` writes Word's values out, so
+  a document looks the same in Word as it did before and the same everywhere else.
+  `Styles.SetDefaults` replaces the half it is given, font or paragraph, and leaves the other.
+  State the whole half: a font default with a face and no size is 10pt in Word, not 12.
+- **Compatibility mode.** Without a settings part that says otherwise, Word opens a document in
+  Word 2007 compatibility mode, with the newer layout switched off and "Compatibility Mode" in the
+  title bar. `Document.Create` writes `compatibilityMode` 15. `Document.OpenForAppend` writes
+  neither this nor the defaults, because a template's own settings are what appended content
+  should inherit.
+- **The paragraph after a table.** Two tables with nothing between them are read as one, and a
+  document must not end on a table, so a table is followed by an empty paragraph. That paragraph
+  stays only until something takes its place. A paragraph appended next replaces it, so a heading
+  under a table does not sit a blank line lower. Another table, or the end of the container, keeps
+  it. A raw `w:tbl` passed to `AppendElement` is handled the same way, and an empty paragraph you
+  add yourself is never removed.
 
 
 ## Name collisions
@@ -316,7 +333,7 @@ and code that hands raw elements across a boundary has to keep working while it 
 
 | | | |
 |---|---|---|
-| `Document.Create()` | `Document` | A new document. |
+| `Document.Create()` | `Document` | A new document, stating Word's defaults and compatibility mode. |
 | `Document.OpenForAppend(...)` | `Document` | An existing one, to add content to — a branded template, typically, whose styles, headers and page setup the new content inherits. |
 | `DocumentView.Open(...)` | `DocumentView` | An existing one, to read. |
 
