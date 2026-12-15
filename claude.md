@@ -162,8 +162,10 @@ imported, for the same reason.
 
 ## Key Conventions
 
-- Target frameworks `net48;net10.0` (matching OpenXmlHtml — consumers include net48). Tests are
-  net10.0 only.
+- Target frameworks `net48;net10.0;net11.0`. `net48` because consumers include it (OpenXmlHtml
+  does). `net11.0` because Polyfill warns when a package skips a .NET version between its lowest
+  target and the newest: a .NET 11 consumer would otherwise get the `net10.0` build and run
+  polyfills where the runtime has the real API. Tests are net10.0 only.
 - `LangVersion` 14.0, `TreatWarningsAsErrors` and `EnforceCodeStyleInBuild` both on, so IDE style
   rules fail the build. Use `var` everywhere; `IDE0017` (object initialisers) and `IDE0021`
   (expression-bodied constructors) both fire as errors.
