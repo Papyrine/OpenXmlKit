@@ -16,6 +16,11 @@ public sealed partial class Document
     int nextBookmarkId = -1;
     int nextFootnoteId = -1;
 
+    // The body of every footnote added, kept so that a flush reaches it. The content callback is
+    // handed the container, and is free to hold on to it or to a paragraph or table it adds there
+    // and carry on after AddFootnote returns — formatting set then has to land like anywhere else.
+    readonly List<FootnoteBody> footnoteBodies = [];
+
     // Pinned rather than generated, so the same content produces the same package on every machine
     // and a byte comparison between two runs stays meaningful.
     internal string NextImageRelationshipId() =>
@@ -66,6 +71,7 @@ public sealed partial class Document
 
         Styles.EnsureBuiltIn(BuiltInStyle.FootnoteText);
         var container = new FootnoteBody(footnote, this);
+        footnoteBodies.Add(container);
         var paragraph = container.AddParagraph();
         paragraph.Style("FootnoteText");
         // The mark that numbers the note itself, as distinct from the reference in the body text.
@@ -82,9 +88,15 @@ public sealed partial class Document
             });
         paragraph.AddRun(" ");
         content(container);
-        container.Flush();
-        paragraph.Flush();
         return id;
+    }
+
+    void FlushFootnotes()
+    {
+        foreach (var footnoteBody in footnoteBodies)
+        {
+            footnoteBody.Flush();
+        }
     }
 
     int NextFootnoteId(W.Footnotes footnotes)

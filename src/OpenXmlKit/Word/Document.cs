@@ -186,6 +186,8 @@ public sealed partial class Document :
         {
             section.Flush();
         }
+
+        FlushFootnotes();
     }
 
     /// <summary>
