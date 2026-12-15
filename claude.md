@@ -224,19 +224,19 @@ imported, for the same reason.
   Word 2007 mode. Anything added to settings goes through `SchemaOrder.Place`: `CT_Settings` has
   no typed properties past its 21st child, and `w:evenAndOddHeaders` used to be appended after the
   `w:compat` this now writes.
-- **The empty paragraph after a table is provisional.** `BlockContainer` remembers the one it
+- **The empty paragraph after a table is provisional.** `BlockAppender` remembers the one it
   inserted and removes it if a paragraph is appended next. Otherwise it renders as a blank line
   above the paragraph. It removes it only while it is still empty and still the last block,
   so it never removes an empty paragraph a caller added. A raw `w:tbl` through `AppendElement` gets
   one too, and `Body.AddSection` goes through the same path so a section break can take its place.
+  `BlockContainer` and `Cell` both append through it; `BlockContainer` builds it over its virtual
+  `Insert`, so the body's section properties stay last.
 - **A cell must contain a paragraph and must not end on a table**; both are repaired in
   `Cell.Flush`. `Cell.Container` deliberately skips that repair, because the cursor builder writes
   into a cell after opening it and the repair would leave an empty paragraph above everything.
   The gap between two nested tables is not the end of the cell, so `Cell.Flush` cannot see it, and
-  two `w:tbl` back to back are read as one table with all the rows. `Cell` therefore appends
-  through `BlockAppender`, which puts an empty paragraph after each nested table and takes it out
-  again if a paragraph is added next — only while it is still empty and still last, so a blank
-  line the caller added stays.
+  two `w:tbl` back to back are read as one table with all the rows. That is why `Cell` goes through
+  `BlockAppender` too, although it is not a `BlockContainer`.
 - **`tblLook` is invalid inside a style's `tblPr`** (`CT_TblPrBase` has no such child), which is why
   `TableFormat.ToStyleProperties` exists alongside `ToProperties`.
 - **A first-page or even-page header needs its section flag** (`titlePg`, `evenAndOddHeaders`) or

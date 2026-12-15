@@ -14,18 +14,15 @@ public abstract class BlockContainer
     readonly List<Paragraph> paragraphs = [];
     readonly List<Table> tables = [];
 
-    // Two tables with nothing between them are read as one table with all the rows, and a container
-    // that ends on a table is repaired by Word, so every table is followed by an empty paragraph.
-    // A paragraph appended straight after does both jobs itself, though, and leaving the empty one
-    // in front of it renders as a blank line nobody asked for — a heading under a table sat a line
-    // lower than it should. So the one inserted after the last table is remembered here, and taken
-    // out again if a paragraph is what comes next. Only that one: an empty paragraph a caller added
-    // is content, and stays.
-    W.Paragraph? separator;
+    // Keeps each table apart from whatever follows it. Built over Insert rather than the element,
+    // so the body's override still keeps its section properties last; the delegate dispatches to
+    // the override, and is not called until the derived constructor has run.
+    readonly BlockAppender blocks;
 
     private protected BlockContainer(OpenXmlElement container, Document? document)
     {
         this.container = container;
+        blocks = new(container, Insert);
         Document = document;
     }
 
@@ -104,40 +101,8 @@ public abstract class BlockContainer
     /// <summary>
     /// Appends block content, keeping a table separated from whatever follows it.
     /// </summary>
-    private protected void AppendBlock(OpenXmlElement child)
-    {
-        if (child is W.Paragraph)
-        {
-            RemoveSeparator();
-        }
-
-        // Anything else appended after the separator makes it permanent: it is no longer the last
-        // block, so nothing that comes later can take its place.
-        separator = null;
-        Insert(child);
-
-        if (child is W.Table)
-        {
-            separator = new();
-            Insert(separator);
-        }
-    }
-
-    // Only while it is exactly as it was inserted: still in this container, still empty, and still
-    // the last block. Something reaching it through the escape hatch and writing into it, or
-    // appending past it, makes it content.
-    void RemoveSeparator()
-    {
-        if (separator is not { } pending ||
-            !ReferenceEquals(pending.Parent, container) ||
-            pending.HasChildren ||
-            pending.NextSibling() is not (null or W.SectionProperties))
-        {
-            return;
-        }
-
-        pending.Remove();
-    }
+    private protected void AppendBlock(OpenXmlElement child) =>
+        blocks.Append(child);
 
     /// <summary>
     /// Where new content goes. The body overrides this to keep its section properties last.

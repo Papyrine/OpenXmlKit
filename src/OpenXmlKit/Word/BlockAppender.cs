@@ -7,9 +7,14 @@ namespace OpenXmlKit.Word;
 /// Two tables with nothing between them are read as one table with all the rows, and a container
 /// that ends on a table is repaired by Word, so every table is followed by an empty paragraph.
 /// A paragraph appended straight after does both jobs itself, though, and leaving the empty one in
-/// front of it renders as a blank line nobody asked for. So the one inserted after the last table
-/// is remembered here, and taken out again if a paragraph is what comes next. Only that one: an
-/// empty paragraph a caller added is content, and stays.
+/// front of it renders as a blank line nobody asked for — a heading under a table sat a line lower
+/// than it should. So the one inserted after the last table is remembered here, and taken out again
+/// if a paragraph is what comes next. Only that one: an empty paragraph a caller added is content,
+/// and stays.
+/// <para>
+/// Shared by <see cref="BlockContainer"/> and <see cref="Cell"/>, which is not one: a cell gets two
+/// nested tables in a row just as the body gets two tables.
+/// </para>
 /// </remarks>
 sealed class BlockAppender(OpenXmlElement container, Action<OpenXmlElement> insert)
 {
