@@ -44,6 +44,7 @@ public class DeterminismTests
         var main = package.MainDocumentPart!;
 
         Assert.That(main.GetIdOfPart(main.StyleDefinitionsPart!), Is.EqualTo("rStyles"));
+        Assert.That(main.GetIdOfPart(main.DocumentSettingsPart!), Is.EqualTo("rSettings"));
         Assert.That(main.GetIdOfPart(main.NumberingDefinitionsPart!), Is.EqualTo("rNumbering"));
         Assert.That(main.GetIdOfPart(main.ImageParts.Single()), Is.EqualTo("rImage1"));
     }
@@ -57,6 +58,7 @@ public class DeterminismTests
             "\n",
             main.Document!.OuterXml,
             main.StyleDefinitionsPart?.Styles?.OuterXml ?? "",
+            main.DocumentSettingsPart?.Settings?.OuterXml ?? "",
             main.NumberingDefinitionsPart?.Numbering?.OuterXml ?? "");
     }
 

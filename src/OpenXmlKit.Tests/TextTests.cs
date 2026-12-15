@@ -69,7 +69,9 @@ public class TextTests
         document.Body.Paragraph("last");
 
         using var read = DocumentAssert.Read(document);
-        Assert.That(read.Text, Is.EqualTo("first\ncell\n\nlast"));
+        // No blank line between the table and "last": the paragraph after a table is only kept
+        // when nothing else follows it, and here a paragraph does.
+        Assert.That(read.Text, Is.EqualTo("first\ncell\nlast"));
     }
 
     [Test]

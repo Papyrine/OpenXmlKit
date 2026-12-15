@@ -17,12 +17,12 @@ public class Styles :
         get
         {
             var part = document.MainPart.StyleDefinitionsPart ??
-                       document.MainPart.AddNewPart<StyleDefinitionsPart>(stylesRelationshipId);
+                       document.MainPart.AddNewPart<StyleDefinitionsPart>(RelationshipId);
             return part.Styles ??= new();
         }
     }
 
-    const string stylesRelationshipId = "rStyles";
+    internal const string RelationshipId = "rStyles";
 
     /// <summary>
     /// The style with this id, or null.
@@ -146,6 +146,17 @@ public class Styles :
     /// <summary>
     /// The document defaults — the formatting everything inherits before any style applies.
     /// </summary>
+    /// <remarks>
+    /// Each half given replaces that half of the defaults outright, and a half not given is left
+    /// as it is. A new document starts with Word's own values in both — Calibri 12pt, 8pt after,
+    /// a 1.16 multiple line — so setting only the font keeps Word's paragraph spacing, and the
+    /// reverse.
+    /// <para>
+    /// Replaced, not merged: a half that is given is the caller's whole statement of it. A font
+    /// default that names a face and no size is 10pt in Word, not 12, and a paragraph default that
+    /// sets only the space after is single-spaced. State everything the half needs.
+    /// </para>
+    /// </remarks>
     public void SetDefaults(Action<Font>? font = null, Action<ParagraphFormat>? paragraph = null)
     {
         var defaults = Root.GetFirstChild<W.DocDefaults>();
