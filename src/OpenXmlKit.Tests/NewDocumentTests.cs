@@ -234,7 +234,7 @@ public class NewDocumentTests
             }
             case CreateOverload.Path:
             {
-                var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"{Guid.NewGuid():N}.docx");
+                var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.docx");
                 try
                 {
                     using (var document = Document.Create(path))

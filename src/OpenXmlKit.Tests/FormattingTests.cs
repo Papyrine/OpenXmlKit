@@ -46,7 +46,7 @@ public class FormattingTests
 
         using var read = DocumentView.Open(bytes);
         var paragraph = read.Body.Paragraphs.Single();
-        var resolved = read.Formatting.FontFor(paragraph.Runs.Single(), paragraph, null);
+        var resolved = read.Formatting.FontFor(paragraph.Runs.Single(), paragraph);
         Assert.That(resolved.Language, Is.EqualTo("en-AU"));
     }
 

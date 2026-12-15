@@ -21,7 +21,7 @@ public class ColorTests
         Assert.That(Color.TryParse("", out _), Is.False);
         Assert.That(Color.TryParse("#12345", out _), Is.False);
         Assert.That(Color.TryParse("#GGGGGG", out _), Is.False);
-        Assert.That(Color.TryParse((string?) null, out _), Is.False);
+        Assert.That(Color.TryParse(null, out _), Is.False);
     }
 
     [Test]
@@ -133,7 +133,7 @@ public class ColorTests
     {
         // Slicing the first two characters off unexamined would let this parse as C00000.
         Assert.That(Color.TryParseArgb("ZZC00000", out _), Is.False);
-        Assert.That(Color.TryParseArgb((string?) null, out _), Is.False);
+        Assert.That(Color.TryParseArgb(null, out _), Is.False);
         Assert.That(Color.TryParseArgb("FFC0000", out _), Is.False);
     }
 
