@@ -10,6 +10,12 @@ namespace OpenXmlKit.Word;
 /// because a paragraph built standalone has none — a fragment assembled in a helper and handed to a
 /// document later is a shape this library supports, and it cannot register a relationship until it
 /// knows where it is going.
+/// <para>
+/// The relationship goes on the part the paragraph is in, which for one in a header, footer or
+/// footnote is not the main part. A paragraph built standalone registers with the main part, and
+/// what it refers to is moved across if it is then appended somewhere else — see
+/// <see cref="PartRelationships"/>.
+/// </para>
 /// </remarks>
 public partial class Paragraph
 {
@@ -61,7 +67,10 @@ public partial class Paragraph
 
         var (drawnWidth, drawnHeight) = Resolve(width, height, intrinsicWidth, intrinsicHeight);
 
-        var part = document.MainPart.AddImagePart(Images.PartTypeOf(format), document.NextImageRelationshipId());
+        // On the part the paragraph is in: a picture in a header resolves against the header part.
+        var owner = PartRelationships.OwnerOf(element, document);
+        var relationshipId = document.NextImageRelationshipId(owner);
+        var part = owner.AddNewPart<ImagePart>(Images.PartTypeOf(format).ContentType, relationshipId);
         using (var stream = new MemoryStream(bytes))
         {
             part.FeedData(stream);
@@ -70,7 +79,7 @@ public partial class Paragraph
         var run = AddRun();
         run.AppendElement(
             Images.Build(
-                document.MainPart.GetIdOfPart(part),
+                relationshipId,
                 document.NextDrawingId(),
                 description ?? "Image",
                 drawnWidth,
@@ -138,7 +147,8 @@ public partial class Paragraph
     /// </remarks>
     public Paragraph AddLink(Document document, string url, string text, string? styleId = "Hyperlink")
     {
-        var relationship = document.MainPart.AddHyperlinkRelationship(new(url, UriKind.RelativeOrAbsolute), true);
+        var relationship = PartRelationships.OwnerOf(element, document)
+            .AddHyperlinkRelationship(new(url, UriKind.RelativeOrAbsolute), true);
         var link = new W.Hyperlink
         {
             Id = relationship.Id

@@ -31,6 +31,9 @@ sealed class BlockAppender(OpenXmlElement container, Action<OpenXmlElement> inse
         // block, so nothing that comes later can take its place.
         separator = null;
         insert(child);
+        // A paragraph or table built standalone registered its pictures and links with the main
+        // part, which is the wrong one if this container is a header, footer or note.
+        PartRelationships.MoveInto(child);
 
         if (child is W.Table)
         {
