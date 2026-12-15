@@ -32,6 +32,12 @@ public sealed partial class Document :
     /// Starts an empty document in memory. <see cref="Save(Stream)"/> or <see cref="ToArray"/>
     /// gets the bytes out.
     /// </summary>
+    /// <remarks>
+    /// The document states the defaults Word would otherwise substitute (Calibri 12pt, 8pt after
+    /// each paragraph, a 1.16 line), so it lays out the same in every viewer, and a compatibility
+    /// mode of 15, so Word does not open it as a Word 2007 document. <see cref="Styles.SetDefaults"/>
+    /// replaces either half of the defaults.
+    /// </remarks>
     public static Document Create()
     {
         var stream = new MemoryStream();
@@ -44,6 +50,7 @@ public sealed partial class Document :
     /// Starts an empty document written into the given stream. The stream is written on
     /// <see cref="Dispose"/>, so the document must be disposed before the stream is read.
     /// </summary>
+    /// <remarks><inheritdoc cref="Create()" path="/remarks/node()"/></remarks>
     public static Document Create(Stream stream)
     {
         var package = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document);
@@ -54,6 +61,7 @@ public sealed partial class Document :
     /// <summary>
     /// Creates a document at the given path.
     /// </summary>
+    /// <remarks><inheritdoc cref="Create()" path="/remarks/node()"/></remarks>
     public static Document Create(string path)
     {
         var package = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
@@ -103,11 +111,25 @@ public sealed partial class Document :
         return new(WordprocessingDocument.Open(stream, true), stream);
     }
 
+    // A new document states its defaults and its compatibility mode rather than leaving them to
+    // the viewer — see NewDocumentDefaults. OpenForAppend writes neither: a template's own are what
+    // the appended content is meant to inherit.
     static void Initialise(WordprocessingDocument package)
     {
         var main = package.AddMainDocumentPart();
         main.Document = new(new W.Body());
+
+        var styles = main.AddNewPart<StyleDefinitionsPart>(Styles.RelationshipId);
+        styles.Styles = new()
+        {
+            DocDefaults = NewDocumentDefaults.DocDefaults()
+        };
+
+        var settings = main.AddNewPart<DocumentSettingsPart>(settingsRelationshipId);
+        settings.Settings = NewDocumentDefaults.Settings();
     }
+
+    const string settingsRelationshipId = "rSettings";
 
     /// <summary>
     /// The underlying main document part. The escape hatch for anything not modelled here.
@@ -227,13 +249,19 @@ public sealed partial class Document :
     /// <summary>
     /// Word stores the odd/even header switch once for the whole document rather than per section.
     /// </summary>
+    /// <remarks>
+    /// Placed rather than appended: a new document's settings already carry <c>w:compat</c>, and an
+    /// opened one may carry anything, while <c>w:evenAndOddHeaders</c> sits well ahead of most of it
+    /// in <c>CT_Settings</c>. The SDK has no typed property for it to go through.
+    /// </remarks>
     internal void EnableEvenAndOddHeaders()
     {
-        var part = MainPart.DocumentSettingsPart ?? MainPart.AddNewPart<DocumentSettingsPart>();
-        part.Settings ??= new();
-        if (part.Settings.GetFirstChild<W.EvenAndOddHeaders>() == null)
+        var part = MainPart.DocumentSettingsPart ??
+                   MainPart.AddNewPart<DocumentSettingsPart>(settingsRelationshipId);
+        var settings = part.Settings ??= new();
+        if (settings.GetFirstChild<W.EvenAndOddHeaders>() == null)
         {
-            part.Settings.AppendChild(new W.EvenAndOddHeaders());
+            SchemaOrder.Place(settings, new W.EvenAndOddHeaders());
         }
     }
 

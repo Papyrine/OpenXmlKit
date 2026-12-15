@@ -130,6 +130,7 @@ src/OpenXmlKit/
   Length.cs Toggle.cs Width.cs WidthUnit.cs   primitives, namespace OpenXmlKit
   Word/                                        everything else, namespace OpenXmlKit.Word
     Document.cs Document.Parts.cs              entry point, id allocation, side parts
+    NewDocumentDefaults.cs                     docDefaults and compat mode written by Create
     Body.cs BlockContainer.cs HeaderFooter.cs  block content containers
     Paragraph.cs Paragraph.Content.cs Run.cs   inline content; images, links, fields, footnotes
     Table.cs Row.cs Cell.cs                    tables
@@ -210,6 +211,24 @@ imported, for the same reason.
   their properties element wholesale, which is what makes flushing idempotent. Doing that to a
   paragraph read from a template would discard whatever the format model does not cover (`framePr`,
   a `sectPr` on the mark), so editing needs apply-in-place instead — and views would need owners.
+- **`Document.Create` states Word's defaults rather than leaving them to the viewer.** With no
+  `docDefaults`, Word 16 over COM lays out Calibri 12pt, 8pt after, line 278/240 (it reports
+  13.9pt); `NewDocumentDefaults` writes exactly that, plus theme references (`minorEastAsia`,
+  `minorBidi`) for East Asian and complex-script text, because Word's fallback there is the theme
+  font and naming a face moves that text to Times New Roman. Word substitutes **per half**: a
+  missing `rPrDefault` or `pPrDefault` gets those same values, while a present one is read as
+  stated, so an `rPrDefault` with no `sz` is 10pt. That is why `Styles.SetDefaults` replaces the
+  half it is given rather than merging into it. A caller of `SetDefaults` gets the same document as
+  before this was written, and merging would change it. `OpenForAppend` writes none of this.
+- **A new document has a settings part, carrying `compatibilityMode` 15**, or Word opens it in
+  Word 2007 mode. Anything added to settings goes through `SchemaOrder.Place`: `CT_Settings` has
+  no typed properties past its 21st child, and `w:evenAndOddHeaders` used to be appended after the
+  `w:compat` this now writes.
+- **The empty paragraph after a table is provisional.** `BlockContainer` remembers the one it
+  inserted and removes it if a paragraph is appended next. Otherwise it renders as a blank line
+  above the paragraph. It removes it only while it is still empty and still the last block,
+  so it never removes an empty paragraph a caller added. A raw `w:tbl` through `AppendElement` gets
+  one too, and `Body.AddSection` goes through the same path so a section break can take its place.
 - **A cell must contain a paragraph and must not end on a table**; both are repaired in
   `Cell.Flush`. `Cell.Container` deliberately skips that repair, because the cursor builder writes
   into a cell after opening it and the repair would leave an empty paragraph above everything.

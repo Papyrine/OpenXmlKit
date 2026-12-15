@@ -79,7 +79,9 @@ public class Body :
         var properties = new W.ParagraphProperties();
         properties.AppendChild(current.CloneNode(true));
         breakParagraph.ParagraphProperties = properties;
-        Insert(breakParagraph);
+        // As a block, so a section that ends on a table ends on its break paragraph rather than on
+        // an empty one with the break below it.
+        AppendBlock(breakParagraph);
 
         var carried = (W.SectionProperties) current.CloneNode(true);
         current.Remove();
