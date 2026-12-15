@@ -5,22 +5,22 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="DocumentFormat.OpenXml" Version="3.5.1" />
-    <PackageVersion Include="Polyfill" Version="11.4.1" />
-    <PackageVersion Include="ProjectDefaults" Version="1.0.181" />
+    <PackageVersion Include="Polyfill" Version="12.0.0" />
+    <PackageVersion Include="ProjectDefaults" Version="1.0.194" />
     <PackageVersion Include="System.Memory" Version="4.6.3" />
-    <PackageVersion Include="MarkdownSnippets.MsBuild" Version="28.5.0" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
+    <PackageVersion Include="MarkdownSnippets.MsBuild" Version="31.0.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="Microsoft.Sbom.Targets" Version="4.1.13" />
     <PackageVersion Include="NUnit" Version="5.0.0" />
-    <PackageVersion Include="NUnit3TestAdapter" Version="6.3.0" />
-    <PackageVersion Include="Verify" Version="33.1.5" />
-    <PackageVersion Include="Verify.NUnit" Version="33.1.5" />
-    <PackageVersion Include="Verify.OpenXML" Version="1.27.0" />
-    <PackageVersion Include="Verify.DiffPlex" Version="3.3.1" />
-    <PackageVersion Include="DiffEngine" Version="20.5.2" />
-    <PackageVersion Include="EmptyFiles" Version="8.19.0" />
-    <PackageVersion Include="SimpleInfoName" Version="3.2.0" />
-    <PackageVersion Include="Argon" Version="0.37.0" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
+    <PackageVersion Include="Verify" Version="33.9.0" />
+    <PackageVersion Include="Verify.NUnit" Version="33.9.0" />
+    <PackageVersion Include="Verify.OpenXML" Version="2.2.3" />
+    <PackageVersion Include="Verify.DiffPlex" Version="3.4.0" />
+    <PackageVersion Include="DiffEngine" Version="21.2.2" />
+    <PackageVersion Include="EmptyFiles" Version="8.20.1" />
+    <PackageVersion Include="SimpleInfoName" Version="3.2.1" />
+    <PackageVersion Include="Argon" Version="0.38.2" />
     <PackageVersion Include="NaughtyStrings" Version="3.0.0" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
   </ItemGroup>
