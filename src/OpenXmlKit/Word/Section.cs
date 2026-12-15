@@ -7,6 +7,12 @@ public class Section
 {
     readonly W.SectionProperties element;
     readonly Document? document;
+
+    // Headers and footers handed out by this section, kept so that a flush reaches the content
+    // written into them. They are block containers like the body, with the same deferred
+    // formatting, and a wrapper nothing holds is one whose paragraph styles, alignment and table
+    // properties are never written.
+    readonly List<HeaderFooter> headersAndFooters = [];
     PageSetup? pageSetup;
 
     internal Section(W.SectionProperties element, Document? document)
@@ -48,7 +54,7 @@ public class Section
         part.Header = new();
         SetFlags(kind);
         Reference<W.HeaderReference>(kind, main.GetIdOfPart(part));
-        return new(part.Header, RequireDocument());
+        return Own(new(part.Header, RequireDocument()));
     }
 
     /// <summary>
@@ -61,7 +67,13 @@ public class Section
         part.Footer = new();
         SetFlags(kind);
         Reference<W.FooterReference>(kind, main.GetIdOfPart(part));
-        return new(part.Footer, RequireDocument());
+        return Own(new(part.Footer, RequireDocument()));
+    }
+
+    HeaderFooter Own(HeaderFooter headerOrFooter)
+    {
+        headersAndFooters.Add(headerOrFooter);
+        return headerOrFooter;
     }
 
     void SetFlags(HeaderFooterKind kind)
@@ -137,6 +149,14 @@ public class Section
         return element;
     }
 
-    internal void Flush() =>
+    // The document flushes every section it has handed out, including one a later AddSection has
+    // moved on from, so a header added to an earlier section is still reached from here.
+    internal void Flush()
+    {
         pageSetup?.ApplyTo(element);
+        foreach (var headerOrFooter in headersAndFooters)
+        {
+            headerOrFooter.Flush();
+        }
+    }
 }
