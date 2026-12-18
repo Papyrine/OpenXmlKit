@@ -101,7 +101,7 @@ public class Section
     // no typed property to assign through and no ordering to inherit from it; prepending is what
     // puts them in front of whatever page setup has already written.
     void Reference<T>(HeaderFooterKind kind, string relationshipId)
-        where T : OpenXmlLeafElement, new()
+        where T : W.HeaderFooterReferenceType, new()
     {
         var type = kind.ToOpenXml();
         var replaced = new List<string>();
@@ -122,20 +122,12 @@ public class Section
             DeleteIfUnreferenced(id);
         }
 
-        var reference = new T();
-        switch (reference)
-        {
-            case W.HeaderReference header:
-                header.Type = type;
-                header.Id = relationshipId;
-                break;
-            case W.FooterReference footer:
-                footer.Type = type;
-                footer.Id = relationshipId;
-                break;
-        }
-
-        element.PrependChild(reference);
+        element.PrependChild(
+            new T
+            {
+                Type = type,
+                Id = relationshipId
+            });
     }
 
     // A replaced header's part would otherwise stay in the package, related from the main part and
@@ -160,21 +152,12 @@ public class Section
         owner.MainPart.DeletePart(part);
     }
 
+    // HeaderReference and FooterReference share this base, which carries both attributes.
     static W.HeaderFooterValues? TypeOf(OpenXmlElement element) =>
-        element switch
-        {
-            W.HeaderReference header => header.Type?.Value,
-            W.FooterReference footer => footer.Type?.Value,
-            _ => null
-        };
+        (element as W.HeaderFooterReferenceType)?.Type?.Value;
 
     static string? IdOf(OpenXmlElement element) =>
-        element switch
-        {
-            W.HeaderReference header => header.Id?.Value,
-            W.FooterReference footer => footer.Id?.Value,
-            _ => null
-        };
+        (element as W.HeaderFooterReferenceType)?.Id?.Value;
 
     Document RequireDocument()
     {
