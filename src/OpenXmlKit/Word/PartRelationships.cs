@@ -78,9 +78,19 @@ static class PartRelationships
             return;
         }
 
-        var copy = part.AddNewPart<ImagePart>(source.ContentType, id);
-        using (var stream = source.GetStream())
+        // Within one package the part can simply be related from the destination too, which shares
+        // it rather than writing the bytes a second time. The SDK refuses a second relationship to
+        // a part the destination already has under another id, and a part from another package
+        // has to be copied, so those two still get a copy of their own.
+        if (ReferenceEquals(source.OpenXmlPackage, part.OpenXmlPackage) &&
+            part.Parts.All(_ => !ReferenceEquals(_.OpenXmlPart, source)))
         {
+            part.AddPart(source, id);
+        }
+        else
+        {
+            var copy = part.AddNewPart<ImagePart>(source.ContentType, id);
+            using var stream = source.GetStream();
             copy.FeedData(stream);
         }
 

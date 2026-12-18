@@ -117,6 +117,34 @@ public class PartRelationshipTests
         Assert.That(ImagesByContainer(read), Is.EqualTo([png, png]));
     }
 
+    [Test]
+    public void APictureTheBodyStillUsesIsSharedWithTheHeaderRatherThanCopied()
+    {
+        var png = SamplePng.Create(10, 10);
+
+        using var document = Document.Create();
+        var body = document.Body.AddParagraph();
+        body.AddImage(document, png);
+        var drawing = (W.Drawing) body.ToOpenXml().Descendants<W.Drawing>().Single().CloneNode(true);
+        document.Body.Section.AddHeader().AppendElement(new W.Paragraph(new W.Run(drawing)));
+
+        var bytes = DocumentAssert.IsValid(document);
+
+        using (var stream = new MemoryStream(bytes))
+        using (var package = WordprocessingDocument.Open(stream, false))
+        {
+            // One image part in the package, related from both the main part and the header.
+            var main = package.MainDocumentPart!;
+            var fromMain = main.ImageParts.Single();
+            var fromHeader = main.HeaderParts.Single().ImageParts.Single();
+            Assert.That(fromHeader.Uri, Is.EqualTo(fromMain.Uri));
+            Assert.That(package.GetAllParts().OfType<ImagePart>().Count(), Is.EqualTo(1));
+        }
+
+        using var read = DocumentView.Open(bytes);
+        Assert.That(ImagesByContainer(read), Is.EqualTo([png, png]));
+    }
+
     static void PictureAndLink(Paragraph paragraph, Document document, byte[] png)
     {
         paragraph.AddImage(document, png);
