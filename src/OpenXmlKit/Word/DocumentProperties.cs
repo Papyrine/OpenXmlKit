@@ -156,12 +156,29 @@ public class DocumentProperties
                 new DocumentFormat.OpenXml.VariantTypes.VTLPWSTR(value))
             {
                 Name = name,
-                // The format id is fixed for user-defined properties, and the ids run from 2 —
-                // 0 and 1 are reserved.
+                // The format id is fixed for user-defined properties.
                 FormatId = "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}",
-                PropertyId = properties.Elements<CustomDocumentProperty>().Count() + 2
+                PropertyId = NextPropertyId(properties)
             });
         return this;
+    }
+
+    // The ids run from 2 — 0 and 1 are reserved — and must be unique. One past the highest in
+    // use rather than one past the count: once a property has been removed or replaced the count
+    // no longer says which ids are free, and the next one would duplicate a survivor's.
+    static int NextPropertyId(DocumentFormat.OpenXml.CustomProperties.Properties properties)
+    {
+        var highest = 1;
+        foreach (var property in properties.Elements<CustomDocumentProperty>())
+        {
+            if (property.PropertyId?.Value is { } id &&
+                id > highest)
+            {
+                highest = id;
+            }
+        }
+
+        return highest + 1;
     }
 
     internal static string ValueOf(CustomDocumentProperty property) =>

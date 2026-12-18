@@ -337,7 +337,7 @@ public partial class Font :
         return properties;
     }
 
-    internal void ApplyTo(W.RunProperties properties)
+    void ApplyTo(W.RunProperties properties)
     {
         if (StyleId != null)
         {
@@ -376,21 +376,83 @@ public partial class Font :
             properties.RunFonts = fonts;
         }
 
-        properties.Bold = Toggles.OnOff<W.Bold>(Bold);
-        properties.BoldComplexScript = Toggles.OnOff<W.BoldComplexScript>(BoldComplexScript);
-        properties.Italic = Toggles.OnOff<W.Italic>(Italic);
-        properties.ItalicComplexScript = Toggles.OnOff<W.ItalicComplexScript>(ItalicComplexScript);
-        properties.Caps = Toggles.OnOff<W.Caps>(AllCaps);
-        properties.SmallCaps = Toggles.OnOff<W.SmallCaps>(SmallCaps);
-        properties.Strike = Toggles.OnOff<W.Strike>(Strike);
-        properties.DoubleStrike = Toggles.OnOff<W.DoubleStrike>(DoubleStrike);
-        properties.Outline = Toggles.OnOff<W.Outline>(Outline);
-        properties.Shadow = Toggles.OnOff<W.Shadow>(Shadow);
-        properties.Emboss = Toggles.OnOff<W.Emboss>(Emboss);
-        properties.Imprint = Toggles.OnOff<W.Imprint>(Imprint);
-        properties.NoProof = Toggles.OnOff<W.NoProof>(NoProof);
-        properties.Vanish = Toggles.OnOff<W.Vanish>(Hidden);
-        properties.RightToLeftText = Toggles.OnOff<W.RightToLeftText>(RightToLeft);
+        // Only stated toggles are assigned. The properties are always new here, so an inherited
+        // toggle has nothing to remove, and assigning null is not free: the SDK still searches the
+        // children for one to take out.
+        if (Toggles.OnOff<W.Bold>(Bold) is { } bold)
+        {
+            properties.Bold = bold;
+        }
+
+        if (Toggles.OnOff<W.BoldComplexScript>(BoldComplexScript) is { } boldComplexScript)
+        {
+            properties.BoldComplexScript = boldComplexScript;
+        }
+
+        if (Toggles.OnOff<W.Italic>(Italic) is { } italic)
+        {
+            properties.Italic = italic;
+        }
+
+        if (Toggles.OnOff<W.ItalicComplexScript>(ItalicComplexScript) is { } italicComplexScript)
+        {
+            properties.ItalicComplexScript = italicComplexScript;
+        }
+
+        if (Toggles.OnOff<W.Caps>(AllCaps) is { } caps)
+        {
+            properties.Caps = caps;
+        }
+
+        if (Toggles.OnOff<W.SmallCaps>(SmallCaps) is { } smallCaps)
+        {
+            properties.SmallCaps = smallCaps;
+        }
+
+        if (Toggles.OnOff<W.Strike>(Strike) is { } strike)
+        {
+            properties.Strike = strike;
+        }
+
+        if (Toggles.OnOff<W.DoubleStrike>(DoubleStrike) is { } doubleStrike)
+        {
+            properties.DoubleStrike = doubleStrike;
+        }
+
+        if (Toggles.OnOff<W.Outline>(Outline) is { } outline)
+        {
+            properties.Outline = outline;
+        }
+
+        if (Toggles.OnOff<W.Shadow>(Shadow) is { } shadow)
+        {
+            properties.Shadow = shadow;
+        }
+
+        if (Toggles.OnOff<W.Emboss>(Emboss) is { } emboss)
+        {
+            properties.Emboss = emboss;
+        }
+
+        if (Toggles.OnOff<W.Imprint>(Imprint) is { } imprint)
+        {
+            properties.Imprint = imprint;
+        }
+
+        if (Toggles.OnOff<W.NoProof>(NoProof) is { } noProof)
+        {
+            properties.NoProof = noProof;
+        }
+
+        if (Toggles.OnOff<W.Vanish>(Hidden) is { } vanish)
+        {
+            properties.Vanish = vanish;
+        }
+
+        if (Toggles.OnOff<W.RightToLeftText>(RightToLeft) is { } rightToLeft)
+        {
+            properties.RightToLeftText = rightToLeft;
+        }
 
         if (Color is { } color)
         {
