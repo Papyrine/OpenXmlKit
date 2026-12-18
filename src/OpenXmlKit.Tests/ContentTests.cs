@@ -176,6 +176,27 @@ public class ContentTests
     }
 
     [Test]
+    public void CustomPropertyIdsStayUniqueAfterOneIsRemoved()
+    {
+        using var document = Document.Create();
+        document.Properties.SetCustom("First", "1");
+        document.Properties.SetCustom("Second", "2");
+        document.Properties.SetCustom("Third", "3");
+
+        var properties = document.Package.CustomFilePropertiesPart!.Properties!;
+        properties.Elements<DocumentFormat.OpenXml.CustomProperties.CustomDocumentProperty>()
+            .Single(_ => _.Name?.Value == "Second")
+            .Remove();
+
+        document.Properties.SetCustom("Fourth", "4");
+
+        var ids = properties.Elements<DocumentFormat.OpenXml.CustomProperties.CustomDocumentProperty>()
+            .Select(_ => _.PropertyId?.Value)
+            .ToList();
+        Assert.That(ids, Is.EqualTo(new int?[] { 2, 4, 5 }));
+    }
+
+    [Test]
     public void ImageInfoReadsEachSupportedFormat()
     {
         Assert.That(ImageInfo.Read(SamplePng.Create(3, 7)).WidthPixels, Is.EqualTo(3));
