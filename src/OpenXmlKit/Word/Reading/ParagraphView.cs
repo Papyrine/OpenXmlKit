@@ -253,7 +253,7 @@ public readonly struct ParagraphView
     /// rather than at the end of the body.
     /// </summary>
     public bool EndsSection =>
-        element.ParagraphProperties?.GetFirstChild<W.SectionProperties>() != null;
+        element.ParagraphProperties?.SectionProperties != null;
 
     /// <summary>
     /// The underlying OpenXML element, for anything this view does not expose.

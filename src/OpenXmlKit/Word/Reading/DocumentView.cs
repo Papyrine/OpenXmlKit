@@ -88,7 +88,7 @@ public sealed class DocumentView :
 
             foreach (var paragraph in body.Elements<W.Paragraph>())
             {
-                if (paragraph.ParagraphProperties?.GetFirstChild<W.SectionProperties>() is { } properties)
+                if (paragraph.ParagraphProperties?.SectionProperties is { } properties)
                 {
                     yield return new(properties, MainPart);
                 }
