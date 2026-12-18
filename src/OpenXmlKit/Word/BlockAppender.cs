@@ -1,5 +1,3 @@
-namespace OpenXmlKit.Word;
-
 /// <summary>
 /// Appends block content to a container, keeping a table separated from whatever follows it.
 /// </summary>

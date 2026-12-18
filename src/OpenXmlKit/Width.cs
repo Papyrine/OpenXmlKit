@@ -12,13 +12,10 @@ namespace OpenXmlKit;
 public readonly struct Width :
     IEquatable<Width>
 {
-    readonly WidthUnit unit;
-    readonly double value;
-
     Width(WidthUnit unit, double value)
     {
-        this.unit = unit;
-        this.value = value;
+        this.Unit = unit;
+        this.Value = value;
     }
 
     /// <summary>
@@ -54,18 +51,18 @@ public readonly struct Width :
     /// <summary>
     /// What the width is measured in, which decides how it is written.
     /// </summary>
-    public WidthUnit Unit => unit;
+    public WidthUnit Unit { get; }
 
     /// <summary>
     /// The value in this width's own unit: a percentage for <see cref="WidthUnit.Percent"/>, points
     /// for <see cref="WidthUnit.Absolute"/>, and zero for <see cref="WidthUnit.Auto"/>.
     /// </summary>
-    public double Value => value;
+    public double Value { get; }
 
     /// <summary>
     /// Whether the width is left to Word, which is what an unstated width means.
     /// </summary>
-    public bool IsAuto => unit == WidthUnit.Auto;
+    public bool IsAuto => Unit == WidthUnit.Auto;
 
     /// <summary>
     /// The width as a <see cref="Length"/>. Meaningless unless <see cref="Unit"/> is
@@ -75,9 +72,9 @@ public readonly struct Width :
     {
         get
         {
-            if (unit == WidthUnit.Absolute)
+            if (Unit == WidthUnit.Absolute)
             {
-                return Length.FromPoints(value);
+                return Length.FromPoints(Value);
             }
 
             return Length.Zero;
@@ -86,13 +83,13 @@ public readonly struct Width :
 
     // Word encodes a percentage as fiftieths of a percent, so 100% is 5000.
     internal int FiftiethsOfAPercent =>
-        (int) Math.Round(value * 50, MidpointRounding.AwayFromZero);
+        (int) Math.Round(Value * 50, MidpointRounding.AwayFromZero);
 
     /// <summary>
     /// Whether the two widths state the same thing in the same unit.
     /// </summary>
     public bool Equals(Width other) =>
-        unit == other.unit && value.Equals(other.value);
+        Unit == other.Unit && Value.Equals(other.Value);
 
     /// <summary>
     /// Whether the other object is a value of this type and equal to this one.
@@ -104,7 +101,7 @@ public readonly struct Width :
     /// A hash consistent with equality.
     /// </summary>
     public override int GetHashCode() =>
-        (unit, value).GetHashCode();
+        (Unit, Value).GetHashCode();
 
     /// <summary>
     /// Whether the two widths state the same thing in the same unit.
@@ -120,10 +117,10 @@ public readonly struct Width :
     /// A readable form, for logs and debugging rather than for the file.
     /// </summary>
     public override string ToString() =>
-        unit switch
+        Unit switch
         {
-            WidthUnit.Percent => value.ToString("0.##", CultureInfo.InvariantCulture) + "%",
-            WidthUnit.Absolute => value.ToString("0.##", CultureInfo.InvariantCulture) + "pt",
+            WidthUnit.Percent => Value.ToString("0.##", CultureInfo.InvariantCulture) + "%",
+            WidthUnit.Absolute => Value.ToString("0.##", CultureInfo.InvariantCulture) + "pt",
             _ => "auto"
         };
 }

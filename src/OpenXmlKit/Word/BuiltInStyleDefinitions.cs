@@ -1,5 +1,3 @@
-namespace OpenXmlKit.Word;
-
 /// <summary>
 /// Word's own definitions of the built-in styles, as Word writes them.
 /// </summary>
