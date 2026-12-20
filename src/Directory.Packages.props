@@ -16,7 +16,7 @@
     <PackageVersion Include="Verify" Version="33.9.4" />
     <PackageVersion Include="Verify.NUnit" Version="33.9.4" />
     <PackageVersion Include="Verify.OpenXML" Version="2.2.3" />
-    <PackageVersion Include="Morph" Version="1.47.1" />
+    <PackageVersion Include="Morph" Version="1.48.1" />
     <PackageVersion Include="Verify.DiffPlex" Version="3.4.0" />
     <PackageVersion Include="DiffEngine" Version="21.2.4" />
     <PackageVersion Include="EmptyFiles" Version="8.20.1" />
