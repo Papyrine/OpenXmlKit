@@ -305,7 +305,7 @@ writer.WritePart(
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
     new Document(new Body(new Paragraph(new Run(new Text("Forward-only!"))))));
 ```
-<sup><a href='/src/OpenXmlKit.Streaming.Tests/Samples.Word.cs#L30-L37' title='Snippet source file'>snippet source</a> | <a href='#snippet-streaming-document-factory' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Streaming/Samples.Word.cs#L32-L39' title='Snippet source file'>snippet source</a> | <a href='#snippet-streaming-document-factory' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 It takes the SDK's own elements, not the `Document` and `Paragraph` above, and needs .NET 10 or

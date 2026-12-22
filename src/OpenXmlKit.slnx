@@ -11,7 +11,6 @@
   </Folder>
   <Project Path="OpenXmlKit/OpenXmlKit.csproj" />
   <Project Path="OpenXmlKit.Tests/OpenXmlKit.Tests.csproj" />
-  <Project Path="OpenXmlKit.Streaming.Tests/OpenXmlKit.Streaming.Tests.csproj" />
   <Project Path="OpenXmlKit.Benchmarks/OpenXmlKit.Benchmarks.csproj" />
   <Project Path="AliasCheck/AliasCheck.csproj" />
 </Solution>

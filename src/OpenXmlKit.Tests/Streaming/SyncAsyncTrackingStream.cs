@@ -1,3 +1,5 @@
+namespace StreamingTests;
+
 /// <summary>
 /// Test helper that tracks whether writes come in through the sync or async
 /// code paths. Used to verify that <see cref="OpenXmlPackageWriter.DisposeAsync"/>

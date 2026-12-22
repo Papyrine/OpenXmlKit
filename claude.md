@@ -167,9 +167,10 @@ It is **left out of the `net48` build** (`Compile Remove` in the csproj), becaus
 got. `AliasProps` leaves the namespace out for that reason: an alias to a type that is not there
 fails the build of every net48 consumer in alias mode. Its names collide with nothing in the SDK.
 
-Its tests are their own project because they import the SDK's `Wordprocessing`, `Spreadsheet` and
-`Presentation` namespaces, which `OpenXmlKit.Tests` cannot do while importing `OpenXmlKit.Word`
-globally. A test that verifies a stream has to dispose the writer first, in an explicit
+Its tests are under `OpenXmlKit.Tests/Streaming`, in the `StreamingTests` namespace, with their
+`using` lines **inside** the namespace. They need the SDK's bare `Document` and `Paragraph` while the
+project imports `OpenXmlKit.Word` globally, and a `using` inside a namespace is looked at before a
+global one. Moved above the namespace, every shared name is ambiguous. A test that verifies a stream has to dispose the writer first, in an explicit
 `await using (...) { }` block, or it reads a package that is not finished.
 
 ### Layout
@@ -197,7 +198,7 @@ src/OpenXmlKit/
     Reading/                                   the read API: *View types and I*View interfaces
   Streaming/                                   forward-only package writer, namespace OpenXmlKit.Streaming
 src/OpenXmlKit.Tests/    TUnit; DocumentAssert.IsValid runs OpenXmlValidator on everything
-src/OpenXmlKit.Streaming.Tests/  TUnit; Verify.OpenXml snapshots of every package written
+  Streaming/             the writer's tests; Verify.OpenXml snapshots of the packages written
 src/AliasCheck/          compile-only proof that alias mode works
 src/OpenXmlKit.Benchmarks/
 ```

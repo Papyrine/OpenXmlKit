@@ -1,3 +1,5 @@
+namespace StreamingTests;
+
 using DocumentFormat.OpenXml.Spreadsheet;
 
 public class SpreadsheetMigrationGuide
