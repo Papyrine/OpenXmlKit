@@ -12,4 +12,8 @@ made of, numbering, sections, headers and footers, images, hyperlinks, fields, f
 document properties — and handles the characters XML forbids, which otherwise surface as an
 exception at save time naming none of the text that carried them.
 
+Also includes `OpenXmlKit.Streaming` (.NET 10 and later), a forward-only writer that streams docx,
+xlsx and pptx packages to targets that cannot seek, such as an HTTP response. It replaces the
+OpenXmlStreaming package.
+
 See the [readme](https://github.com/Papyrine/OpenXmlKit) for usage.

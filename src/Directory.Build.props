@@ -10,7 +10,7 @@
     <Version>1.0.0</Version>
     <LangVersion>14.0</LangVersion>
     <AssemblyVersion>1.0.0</AssemblyVersion>
-    <Description>OpenXmlKit is an ergonomic wrapper over the OpenXML SDK for building and reading Word documents.</Description>
+    <Description>OpenXmlKit is an ergonomic wrapper over the OpenXML SDK for building and reading Word documents, with a forward-only writer that streams docx, xlsx and pptx packages to non-seekable targets.</Description>
     <ResolveAssemblyReferencesSilent>true</ResolveAssemblyReferencesSilent>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>

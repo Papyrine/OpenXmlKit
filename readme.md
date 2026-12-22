@@ -8,6 +8,9 @@ OpenXmlKit is an ergonomic wrapper over [DocumentFormat.OpenXml](https://github.
 for building and reading Word documents. It wraps the SDK rather than replacing it, so anything it
 does not model is still reachable and a partial migration onto it is always possible.
 
+It also has a [forward-only writer](docs/streaming.md) that streams `.docx`, `.xlsx` and `.pptx`
+packages to targets that cannot seek, such as an HTTP response.
+
 
 ## Why
 
@@ -284,6 +287,30 @@ estate an afternoon before it was written down.
   it. A raw `w:tbl` passed to `AppendElement` is handled the same way, and an empty paragraph you
   add yourself is never removed. A table nested in a cell gets the same treatment, so two in a row
   stay two tables.
+
+
+## Streaming to a target that cannot seek
+
+The SDK can only create a package on a stream it can read and seek, so writing to an HTTP response
+means building the whole package in memory first. `OpenXmlKit.Streaming` writes each part once,
+straight to the target, for `.docx`, `.xlsx` and `.pptx`:
+
+<!-- snippet: streaming-document-factory -->
+<a id='snippet-streaming-document-factory'></a>
+```cs
+using var writer = StreamingDocument.CreateWord(stream, leaveOpen: true);
+
+writer.WritePart(
+    new("/word/document.xml", UriKind.Relative),
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+    new Document(new Body(new Paragraph(new Run(new Text("Forward-only!"))))));
+```
+<sup><a href='/src/OpenXmlKit.Streaming.Tests/Samples.Word.cs#L31-L38' title='Snippet source file'>snippet source</a> | <a href='#snippet-streaming-document-factory' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+It takes the SDK's own elements, not the `Document` and `Paragraph` above, and needs .NET 10 or
+later. See [streaming](docs/streaming.md) for the builders, the lower-level package writer, and a
+migration guide from the SDK. It was previously the OpenXmlStreaming package.
 
 
 ## Name collisions
