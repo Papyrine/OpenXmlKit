@@ -14,8 +14,8 @@ public readonly struct Width :
 {
     Width(WidthUnit unit, double value)
     {
-        this.Unit = unit;
-        this.Value = value;
+        Unit = unit;
+        Value = value;
     }
 
     /// <summary>

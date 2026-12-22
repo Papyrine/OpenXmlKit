@@ -1,5 +1,3 @@
-using System.IO.Compression;
-
 /// <summary>
 /// Builds a real PNG of a given size, so the image tests assert against something Word would
 /// actually open rather than against a plausible header.

@@ -1,6 +1,6 @@
 namespace StreamingTests;
 
-using DocumentFormat.OpenXml.Wordprocessing;
+using W;
 
 public class WordBuilderTests
 {

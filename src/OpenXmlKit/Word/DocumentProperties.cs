@@ -166,7 +166,7 @@ public class DocumentProperties
     // The ids run from 2 — 0 and 1 are reserved — and must be unique. One past the highest in
     // use rather than one past the count: once a property has been removed or replaced the count
     // no longer says which ids are free, and the next one would duplicate a survivor's.
-    static int NextPropertyId(DocumentFormat.OpenXml.CustomProperties.Properties properties)
+    static int NextPropertyId(Properties properties)
     {
         var highest = 1;
         foreach (var property in properties.Elements<CustomDocumentProperty>())

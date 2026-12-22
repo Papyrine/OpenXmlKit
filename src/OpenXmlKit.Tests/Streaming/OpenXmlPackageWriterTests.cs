@@ -1,6 +1,6 @@
 namespace StreamingTests;
 
-using DocumentFormat.OpenXml.Wordprocessing;
+using W;
 using P = DocumentFormat.OpenXml.Presentation;
 using S = DocumentFormat.OpenXml.Spreadsheet;
 // ReSharper disable MethodHasAsyncOverload

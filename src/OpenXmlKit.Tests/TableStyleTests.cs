@@ -85,7 +85,7 @@ public class TableStyleTests
         style.Conditional(TableStyleArea.FirstRow).CellFormat.Width = Width.Percent(50);
 
         var exception = Assert.ThrowsExactly<InvalidOperationException>(() => document.ToArray());
-        await Assert.That(exception!.Message).Contains("tcW");
+        await Assert.That(exception.Message).Contains("tcW");
     }
 
     [Test]
@@ -96,7 +96,7 @@ public class TableStyleTests
         style.Conditional(TableStyleArea.FirstRow).Font.StyleId = "Emphasis";
 
         var exception = Assert.ThrowsExactly<InvalidOperationException>(() => document.ToArray());
-        await Assert.That(exception!.Message).Contains("rStyle");
+        await Assert.That(exception.Message).Contains("rStyle");
     }
 
     [Test]
