@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// Asserts that a produced document is one Word will open without offering to repair it.
 /// </summary>

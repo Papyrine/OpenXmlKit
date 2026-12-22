@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using DocumentFormat.OpenXml.Presentation;
 // Drawing and Presentation share many type names (Shape, TextBody, Text, …)
 // so at least one of them has to be aliased.

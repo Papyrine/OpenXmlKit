@@ -1,7 +1,3 @@
-using System.IO.Compression;
-using System.IO.Packaging;
-using System.Xml;
-
 namespace OpenXmlKit.Streaming;
 
 /// <summary>

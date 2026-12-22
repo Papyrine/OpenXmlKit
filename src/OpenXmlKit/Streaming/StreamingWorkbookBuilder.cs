@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using DocumentFormat.OpenXml.Spreadsheet;
 
 namespace OpenXmlKit.Streaming;

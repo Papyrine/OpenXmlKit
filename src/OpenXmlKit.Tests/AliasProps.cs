@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// Generates the opt-in alias props file the package ships.
 /// </summary>

@@ -1,9 +1,7 @@
-namespace StreamingTests;
-
 using DocumentFormat.OpenXml.Presentation;
 using Drawing = DocumentFormat.OpenXml.Drawing;
 
-public partial class Samples
+public partial class StreamingSamples
 {
     [Test]
     public void Presentation()

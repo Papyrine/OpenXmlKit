@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// The empty paragraph after a table nested in a cell, and when it is there.
 /// </summary>

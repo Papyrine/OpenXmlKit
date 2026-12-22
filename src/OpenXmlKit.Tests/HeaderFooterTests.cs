@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// Headers and footers are block containers with the same deferred formatting as the body, so
 /// what is written into them has to be reached by the document's flush like everything else.

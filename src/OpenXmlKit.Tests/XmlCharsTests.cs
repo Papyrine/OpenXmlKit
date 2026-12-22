@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// The characters XML forbids, which nothing rejects until Save.
 /// </summary>

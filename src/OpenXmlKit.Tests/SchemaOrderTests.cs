@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 // The guarantee the whole emitter layer is built on.
 //
 // Word treats a properties element whose children are out of their CT_* schema sequence as a

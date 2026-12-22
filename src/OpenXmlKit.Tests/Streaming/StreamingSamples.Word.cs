@@ -1,8 +1,6 @@
-namespace StreamingTests;
+using DocumentFormat.OpenXml.Wordprocessing;
 
-using W;
-
-public partial class Samples
+public partial class StreamingSamples
 {
     [Test]
     public void MinimalWord()

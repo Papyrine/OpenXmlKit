@@ -1,3 +1,4 @@
+using OpenXmlKit.Word;
 using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 
 /// <summary>

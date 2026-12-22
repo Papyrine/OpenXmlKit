@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// A footnote's body is a block container with the same deferred formatting as the body, so what
 /// is written into it has to be reached by the document's flush like everything else.

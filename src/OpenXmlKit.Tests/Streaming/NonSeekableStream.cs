@@ -1,5 +1,3 @@
-namespace StreamingTests;
-
 class NonSeekableStream(Stream inner) : Stream
 {
     public override bool CanRead => false;

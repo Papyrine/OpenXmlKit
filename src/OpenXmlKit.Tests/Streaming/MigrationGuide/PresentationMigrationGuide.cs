@@ -1,5 +1,3 @@
-namespace StreamingTests;
-
 using DocumentFormat.OpenXml.Presentation;
 // Drawing and Presentation share many type names (Shape, TextBody, Text,
 // NonVisualDrawingProperties, ColorMap, …) so at least one of them has to

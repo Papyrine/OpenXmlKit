@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// Everything the build API can write, read back.
 /// </summary>

@@ -1,5 +1,3 @@
-namespace StreamingTests;
-
 using DocumentFormat.OpenXml.Presentation;
 using Drawing = DocumentFormat.OpenXml.Drawing;
 

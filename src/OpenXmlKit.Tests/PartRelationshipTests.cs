@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// A relationship id resolves against the part that declares it, so a picture or a link in a
 /// header, footer or footnote needs its relationship on that part. Both used to be registered on

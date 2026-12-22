@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// What a new document states about itself rather than leaving to whoever opens it.
 /// </summary>

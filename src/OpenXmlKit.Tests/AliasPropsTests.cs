@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 public class AliasPropsTests
 {
     [Test]

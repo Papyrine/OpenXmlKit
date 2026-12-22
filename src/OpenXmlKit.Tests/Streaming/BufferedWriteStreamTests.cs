@@ -1,5 +1,3 @@
-namespace StreamingTests;
-
 public class BufferedWriteStreamTests
 {
     [Test]

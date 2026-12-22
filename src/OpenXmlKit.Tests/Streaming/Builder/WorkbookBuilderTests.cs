@@ -1,5 +1,3 @@
-namespace StreamingTests;
-
 using DocumentFormat.OpenXml.Spreadsheet;
 
 public class WorkbookBuilderTests

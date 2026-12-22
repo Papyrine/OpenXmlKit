@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// Colour parsing, and the span overload the HTML-facing consumers need.
 /// </summary>

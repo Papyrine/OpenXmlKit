@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// Formatting the estate needs that the first cut of the format objects did not carry.
 /// </summary>

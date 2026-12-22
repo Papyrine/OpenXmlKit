@@ -1,8 +1,6 @@
-namespace StreamingTests;
-
 using DocumentFormat.OpenXml.Spreadsheet;
 
-public partial class Samples
+public partial class StreamingSamples
 {
     [Test]
     public void PartRelationships()

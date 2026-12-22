@@ -1,6 +1,4 @@
-namespace StreamingTests;
-
-using W;
+using DocumentFormat.OpenXml.Wordprocessing;
 
 public class WordMigrationGuide
 {

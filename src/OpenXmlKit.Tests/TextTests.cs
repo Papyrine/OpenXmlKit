@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// What <c>Text</c> means, pinned.
 /// </summary>

@@ -167,11 +167,11 @@ It is **left out of the `net48` build** (`Compile Remove` in the csproj), becaus
 got. `AliasProps` leaves the namespace out for that reason: an alias to a type that is not there
 fails the build of every net48 consumer in alias mode. Its names collide with nothing in the SDK.
 
-Its tests are under `OpenXmlKit.Tests/Streaming`, in the `StreamingTests` namespace, with their
-`using` lines **inside** the namespace. They need the SDK's bare `Document` and `Paragraph` while the
-project imports `OpenXmlKit.Word` globally, and a `using` inside a namespace is looked at before a
-global one. Moved above the namespace, every shared name is ambiguous. A test that verifies a stream has to dispose the writer first, in an explicit
-`await using (...) { }` block, or it reads a package that is not finished.
+Its tests are under `OpenXmlKit.Tests/Streaming` and import the SDK's own namespaces, whose names
+clash with `OpenXmlKit.Word`. That is why `OpenXmlKit.Word` is imported by each test file that uses
+it rather than globally: a global import and a file's own are looked at together, so having both makes
+every shared name ambiguous. A test that verifies a stream has to dispose the writer first, in an
+explicit `await using (...) { }` block, or it reads a package that is not finished.
 
 ### Layout
 

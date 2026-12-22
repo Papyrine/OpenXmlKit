@@ -1,5 +1,3 @@
-using System.IO.Packaging;
-
 namespace OpenXmlKit.Streaming;
 
 /// <summary>

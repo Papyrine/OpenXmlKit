@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// The readme's examples, run as tests so they are known to compile and to produce a document Word
 /// will open. MarkdownSnippets pulls them into the readme from the region markers.

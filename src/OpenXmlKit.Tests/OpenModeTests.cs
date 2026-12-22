@@ -1,3 +1,5 @@
+using OpenXmlKit.Word;
+
 /// <summary>
 /// The line between the two APIs, pinned.
 /// </summary>
