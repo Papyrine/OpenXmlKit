@@ -5,6 +5,7 @@
 *.tif binary
 *.xlsx binary
 *.docx binary
+*.pptx binary
 *.zip binary
 *.ttf binary
 *.otf binary

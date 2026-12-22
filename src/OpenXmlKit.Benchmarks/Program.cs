@@ -1,8 +1,7 @@
-using BenchmarkDotNet.Attributes;
-using BenchmarkDotNet.Running;
+using OpenXmlKit.Word;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
-BenchmarkRunner.Run<TableBenchmarks>();
+BenchmarkSwitcher.FromAssembly(typeof(TableBenchmarks).Assembly).Run(args);
 
 /// <summary>
 /// The wrapper against the raw SDK, on the shape the estate actually builds: a table of rows, each

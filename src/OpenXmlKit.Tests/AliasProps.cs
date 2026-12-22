@@ -80,12 +80,18 @@ public static class AliasProps
     }
 
     /// <summary>
-    /// Every exported type, in a stable order so the generated file does not churn.
+    /// Every exported type a consumer needs an alias for, in a stable order so the generated file
+    /// does not churn.
     /// </summary>
+    /// <remarks>
+    /// OpenXmlKit.Streaming is left out. Its names collide with nothing, and it is absent from the
+    /// net48 build, so an alias naming one of its types would fail the build of every net48 consumer
+    /// in alias mode.
+    /// </remarks>
     public static IEnumerable<Type> PublicTypes() =>
         typeof(Document).Assembly
             .GetExportedTypes()
-            .Where(_ => !_.IsNested)
+            .Where(_ => !_.IsNested && _.Namespace != "OpenXmlKit.Streaming")
             .OrderBy(_ => _.Namespace, StringComparer.Ordinal)
             .ThenBy(_ => _.Name, StringComparer.Ordinal);
 }

@@ -13,4 +13,11 @@
     <None Include="buildTransitive\OpenXmlKit.props" Pack="true" PackagePath="build\" />
     <None Include="nuget-readme.md" Pack="true" PackagePath="\" />
   </ItemGroup>
+  <!--
+    The forward-only writer's asynchronous half needs ZipArchive.DisposeAsync, which arrived in
+    .NET 10, and Stream.DisposeAsync, which .NET Framework never got.
+  -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Compile Remove="Streaming\**" />
+  </ItemGroup>
 </Project>

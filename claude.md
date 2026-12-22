@@ -12,7 +12,10 @@ Papyrine libraries — [OpenXmlHtml](https://github.com/Papyrine/OpenXmlHtml),
 [Parchment](https://github.com/Papyrine/Parchment) — each of which currently hand-rolls the same
 OpenXML emission independently.
 
-User-facing docs live in `readme.md`. Read it before making changes.
+It also contains `OpenXmlKit.Streaming`, a forward-only package writer for docx, xlsx and pptx that
+was the separate OpenXmlStreaming library. See [Streaming](#streaming).
+
+User-facing docs live in `readme.md` and `docs/streaming.md`. Read it before making changes.
 
 ## Build & Test Commands
 
@@ -134,6 +137,34 @@ content callback returned and then dropped it, so anything the callback kept and
 was lost. `Document` now keeps every footnote body and flushes them too. `HeaderFooterTests` and
 `FootnoteTests` pin both.
 
+### Streaming
+
+`OpenXmlKit.Streaming` shares the package with `OpenXmlKit.Word` and nothing else. It writes each
+part once and never returns to it, so none of the rules above about deferred formatting and flushing
+apply, and it takes SDK elements rather than this library's wrappers. A `Document` cannot be
+written through it: its formatting lands at `Save`, by which time the package is already in memory.
+
+- `OpenXmlPackageWriter` writes the zip through `ZipArchive` in `Create` mode, which emits data
+  descriptors instead of seeking back. `[Content_Types].xml` and `_rels/.rels` go last, on dispose.
+- `BufferedWriteStream` sits between that and the target. `ZipArchive` only writes synchronously, so
+  the final flush in `DisposeAsync` is where the asynchronous half is. It overrides `WriteAsync` as
+  well as `Write`, because the base implementation falls back to the synchronous one.
+- The three builders allocate part URIs and ids. Workbook and presentation write their main part on
+  dispose. **`StreamingWordDocumentBuilder.WriteDocument` is explicit**, because only the caller
+  can write a body that refers to the header and footer ids the builder returned.
+- `WritePart` has no asynchronous version on purpose: serialising an element is synchronous, and
+  wrapping it in a `Task` would still block.
+
+It is **left out of the `net48` build** (`Compile Remove` in the csproj), because it needs
+`ZipArchive.DisposeAsync`, which is .NET 10, and `Stream.DisposeAsync`, which .NET Framework never
+got. `AliasProps` leaves the namespace out for that reason: an alias to a type that is not there
+fails the build of every net48 consumer in alias mode. Its names collide with nothing in the SDK.
+
+Its tests are their own project because they import the SDK's `Wordprocessing`, `Spreadsheet` and
+`Presentation` namespaces, which `OpenXmlKit.Tests` cannot do while importing `OpenXmlKit.Word`
+globally. A test that verifies a stream has to dispose the writer first, in an explicit
+`await using (...) { }` block, or it reads a package that is not finished.
+
 ### Layout
 
 ```
@@ -157,7 +188,9 @@ src/OpenXmlKit/
     Map.cs Toggles.cs WidthElement.cs Images.cs  internal converters
     PropertiesOverlay.cs                       merges stated properties onto existing ones
     Reading/                                   the read API: *View types and I*View interfaces
+  Streaming/                                   forward-only package writer, namespace OpenXmlKit.Streaming
 src/OpenXmlKit.Tests/    NUnit; DocumentAssert.IsValid runs OpenXmlValidator on everything
+src/OpenXmlKit.Streaming.Tests/  NUnit; Verify.OpenXml snapshots of every package written
 src/AliasCheck/          compile-only proof that alias mode works
 src/OpenXmlKit.Benchmarks/
 ```
