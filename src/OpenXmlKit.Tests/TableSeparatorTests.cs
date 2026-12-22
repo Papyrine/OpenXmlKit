@@ -8,44 +8,43 @@
 /// report, above the heading that came next. It is now kept only where it is needed: before another
 /// table, and at the end of the container.
 /// </remarks>
-[TestFixture]
 public class TableSeparatorTests
 {
     [Test]
-    public void AParagraphAfterATableTakesTheSeparatorsPlace()
+    public async Task AParagraphAfterATableTakesTheSeparatorsPlace()
     {
         using var document = Document.Create();
         document.Body.AddTable(_ => _.Row("cell"));
         document.Body.Paragraph("after");
 
-        Assert.That(Blocks(document), Is.EqualTo(["table", "after"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "after"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void ATableAtTheEndKeepsItsSeparator()
+    public async Task ATableAtTheEndKeepsItsSeparator()
     {
         using var document = Document.Create();
         document.Body.Paragraph("before");
         document.Body.AddTable(_ => _.Row("cell"));
 
-        Assert.That(Blocks(document), Is.EqualTo(["before", "table", "empty"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["before", "table", "empty"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void TwoTablesKeepTheSeparatorBetweenThem()
+    public async Task TwoTablesKeepTheSeparatorBetweenThem()
     {
         using var document = Document.Create();
         document.Body.AddTable(_ => _.Row("first"));
         document.Body.AddTable(_ => _.Row("second"));
         document.Body.Paragraph("after");
 
-        Assert.That(Blocks(document), Is.EqualTo(["table", "empty", "table", "after"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "empty", "table", "after"], CollectionOrdering.Matching);
         using var read = DocumentAssert.Read(document);
-        Assert.That(read.Body.Tables.Count(), Is.EqualTo(2));
+        await Assert.That(read.Body.Tables.Count()).IsEqualTo(2);
     }
 
     [Test]
-    public void AHeadingAfterACursorTableHasNoBlankLineAboveIt()
+    public async Task AHeadingAfterACursorTableHasNoBlankLineAboveIt()
     {
         using var document = Document.Create();
         var builder = document.Builder;
@@ -58,11 +57,11 @@ public class TableSeparatorTests
         builder.Heading(2, "Results");
         builder.Writeln("Body text.");
 
-        Assert.That(Blocks(document), Is.EqualTo(["table", "Results", "Body text."]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "Results", "Body text."], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void AnEmptyParagraphTheCallerAddsIsKept()
+    public async Task AnEmptyParagraphTheCallerAddsIsKept()
     {
         using var document = Document.Create();
         document.Body.AddTable(_ => _.Row("cell"));
@@ -71,11 +70,11 @@ public class TableSeparatorTests
 
         // The caller's own blank line is content. What goes is the one the library put there,
         // which is why there is one empty paragraph here and not two.
-        Assert.That(Blocks(document), Is.EqualTo(["table", "empty", "after"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "empty", "after"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void AnExplicitBlankLineFromTheCursorIsKept()
+    public async Task AnExplicitBlankLineFromTheCursorIsKept()
     {
         using var document = Document.Create();
         var builder = document.Builder;
@@ -88,45 +87,45 @@ public class TableSeparatorTests
         builder.EndParagraph();
         builder.Writeln("after");
 
-        Assert.That(Blocks(document), Is.EqualTo(["table", "empty", "after"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "empty", "after"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void ARawTableGetsASeparatorToo()
+    public async Task ARawTableGetsASeparatorToo()
     {
         using var document = Document.Create();
         document.Body.AppendElement(Table.Create().Row("first").ToOpenXml());
         document.Body.AppendElement(Table.Create().Row("second").ToOpenXml());
 
         // Through the escape hatch these used to go in back to back, and were read as one table.
-        Assert.That(Blocks(document), Is.EqualTo(["table", "empty", "table", "empty"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "empty", "table", "empty"], CollectionOrdering.Matching);
         using var read = DocumentAssert.Read(document);
-        Assert.That(read.Body.Tables.Count(), Is.EqualTo(2));
+        await Assert.That(read.Body.Tables.Count()).IsEqualTo(2);
     }
 
     [Test]
-    public void ARawParagraphAfterATableTakesTheSeparatorsPlace()
+    public async Task ARawParagraphAfterATableTakesTheSeparatorsPlace()
     {
         using var document = Document.Create();
         document.Body.Append(Table.Create().Row("cell"));
         document.Body.AppendElement(new W.Paragraph(new W.Run(new W.Text("raw"))));
 
-        Assert.That(Blocks(document), Is.EqualTo(["table", "raw"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "raw"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void ASectionBreakAfterATableTakesTheSeparatorsPlace()
+    public async Task ASectionBreakAfterATableTakesTheSeparatorsPlace()
     {
         using var document = Document.Create();
         document.Body.AddTable(_ => _.Row("cell"));
         document.Body.AddSection();
         document.Body.Paragraph("next");
 
-        Assert.That(Blocks(document), Is.EqualTo(["table", "section break", "next"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "section break", "next"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void HeadersAndFootersDoTheSame()
+    public async Task HeadersAndFootersDoTheSame()
     {
         using var document = Document.Create();
         var header = document.Body.Section.AddHeader();
@@ -136,8 +135,8 @@ public class TableSeparatorTests
         var footer = document.Body.Section.AddFooter();
         footer.AddTable(_ => _.Row("page"));
 
-        Assert.That(Blocks(header.ToOpenXml()), Is.EqualTo(["table", "after"]));
-        Assert.That(Blocks(footer.ToOpenXml()), Is.EqualTo(["table", "empty"]));
+        await Assert.That(Blocks(header.ToOpenXml())).IsEquivalentTo(["table", "after"], CollectionOrdering.Matching);
+        await Assert.That(Blocks(footer.ToOpenXml())).IsEquivalentTo(["table", "empty"], CollectionOrdering.Matching);
         DocumentAssert.IsValid(document);
     }
 

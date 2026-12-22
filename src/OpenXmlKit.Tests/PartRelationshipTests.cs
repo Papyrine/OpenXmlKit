@@ -4,13 +4,12 @@
 /// the main part wherever the paragraph was, which left the header's drawing pointing at nothing:
 /// a broken image in Word, with nothing failing on the way.
 /// </summary>
-[TestFixture]
 public class PartRelationshipTests
 {
     const string url = "https://example.org/report";
 
     [Test]
-    public void PicturesAndLinksBuiltInPlaceAreRelatedFromTheirOwnPart()
+    public async Task PicturesAndLinksBuiltInPlaceAreRelatedFromTheirOwnPart()
     {
         var header = SamplePng.Create(10, 10);
         var footer = SamplePng.Create(20, 20);
@@ -33,22 +32,22 @@ public class PartRelationshipTests
         using (var package = WordprocessingDocument.Open(stream, false))
         {
             var main = package.MainDocumentPart!;
-            Assert.That(main.ImageParts, Is.Empty);
-            Assert.That(main.HyperlinkRelationships, Is.Empty);
-            Assert.That(main.HeaderParts.Single().ImageParts.Count(), Is.EqualTo(2));
-            Assert.That(main.FooterParts.Single().ImageParts.Count(), Is.EqualTo(1));
-            Assert.That(main.FootnotesPart!.ImageParts.Count(), Is.EqualTo(1));
+            await Assert.That(main.ImageParts).IsEmpty();
+            await Assert.That(main.HyperlinkRelationships).IsEmpty();
+            await Assert.That(main.HeaderParts.Single().ImageParts.Count()).IsEqualTo(2);
+            await Assert.That(main.FooterParts.Single().ImageParts.Count()).IsEqualTo(1);
+            await Assert.That(main.FootnotesPart!.ImageParts.Count()).IsEqualTo(1);
         }
 
         // The read side resolves against the part the content is in, so this is the check that
         // each picture and link reaches what it points at.
         using var read = DocumentView.Open(bytes);
-        Assert.That(ImagesByContainer(read), Is.EqualTo([header, cell, footer, footnote]));
-        Assert.That(UrlsByContainer(read), Is.EqualTo([url, url, url]));
+        await Assert.That(ImagesByContainer(read)).IsEquivalentTo([header, cell, footer, footnote], CollectionOrdering.Matching);
+        await Assert.That(UrlsByContainer(read)).IsEquivalentTo([url, url, url], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void AParagraphBuiltOnItsOwnTakesItsPictureAndLinkIntoTheHeader()
+    public async Task AParagraphBuiltOnItsOwnTakesItsPictureAndLinkIntoTheHeader()
     {
         var png = SamplePng.Create(10, 10);
 
@@ -65,17 +64,17 @@ public class PartRelationshipTests
         {
             // Moved rather than copied: nothing in the body refers to either.
             var main = package.MainDocumentPart!;
-            Assert.That(main.ImageParts, Is.Empty);
-            Assert.That(main.HyperlinkRelationships, Is.Empty);
+            await Assert.That(main.ImageParts).IsEmpty();
+            await Assert.That(main.HyperlinkRelationships).IsEmpty();
         }
 
         using var read = DocumentView.Open(bytes);
-        Assert.That(ImagesByContainer(read), Is.EqualTo([png]));
-        Assert.That(UrlsByContainer(read), Is.EqualTo([url]));
+        await Assert.That(ImagesByContainer(read)).IsEquivalentTo([png], CollectionOrdering.Matching);
+        await Assert.That(UrlsByContainer(read)).IsEquivalentTo([url], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void ATableBuiltOnItsOwnTakesItsPicturesIntoTheFooter()
+    public async Task ATableBuiltOnItsOwnTakesItsPicturesIntoTheFooter()
     {
         var png = SamplePng.Create(10, 10);
 
@@ -87,11 +86,11 @@ public class PartRelationshipTests
         var bytes = DocumentAssert.IsValid(document);
 
         using var read = DocumentView.Open(bytes);
-        Assert.That(ImagesByContainer(read), Is.EqualTo([png]));
+        await Assert.That(ImagesByContainer(read)).IsEquivalentTo([png], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void ContentFromAnotherLibraryKeepsAPictureTheBodyStillUses()
+    public async Task ContentFromAnotherLibraryKeepsAPictureTheBodyStillUses()
     {
         var png = SamplePng.Create(10, 10);
 
@@ -109,16 +108,16 @@ public class PartRelationshipTests
         using (var package = WordprocessingDocument.Open(stream, false))
         {
             var main = package.MainDocumentPart!;
-            Assert.That(main.ImageParts.Count(), Is.EqualTo(1));
-            Assert.That(main.HeaderParts.Single().ImageParts.Count(), Is.EqualTo(1));
+            await Assert.That(main.ImageParts.Count()).IsEqualTo(1);
+            await Assert.That(main.HeaderParts.Single().ImageParts.Count()).IsEqualTo(1);
         }
 
         using var read = DocumentView.Open(bytes);
-        Assert.That(ImagesByContainer(read), Is.EqualTo([png, png]));
+        await Assert.That(ImagesByContainer(read)).IsEquivalentTo([png, png], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void APictureTheBodyStillUsesIsSharedWithTheHeaderRatherThanCopied()
+    public async Task APictureTheBodyStillUsesIsSharedWithTheHeaderRatherThanCopied()
     {
         var png = SamplePng.Create(10, 10);
 
@@ -137,12 +136,12 @@ public class PartRelationshipTests
             var main = package.MainDocumentPart!;
             var fromMain = main.ImageParts.Single();
             var fromHeader = main.HeaderParts.Single().ImageParts.Single();
-            Assert.That(fromHeader.Uri, Is.EqualTo(fromMain.Uri));
-            Assert.That(package.GetAllParts().OfType<ImagePart>().Count(), Is.EqualTo(1));
+            await Assert.That(fromHeader.Uri).IsEqualTo(fromMain.Uri);
+            await Assert.That(package.GetAllParts().OfType<ImagePart>().Count()).IsEqualTo(1);
         }
 
         using var read = DocumentView.Open(bytes);
-        Assert.That(ImagesByContainer(read), Is.EqualTo([png, png]));
+        await Assert.That(ImagesByContainer(read)).IsEquivalentTo([png, png], CollectionOrdering.Matching);
     }
 
     static void PictureAndLink(Paragraph paragraph, Document document, byte[] png)
@@ -152,17 +151,17 @@ public class PartRelationshipTests
     }
 
     // Body first, then headers, footers and footnotes, as DocumentView.Containers lists them.
-    static List<byte[]?> ImagesByContainer(DocumentView read) =>
+    static List<byte[]> ImagesByContainer(DocumentView read) =>
         read.Containers
             .SelectMany(_ => _.Value.AllParagraphs)
             .SelectMany(_ => _.Images)
-            .Select(_ => _.GetBytes())
+            .Select(_ => _.GetBytes()!)
             .ToList();
 
-    static List<string?> UrlsByContainer(DocumentView read) =>
+    static List<string> UrlsByContainer(DocumentView read) =>
         read.Containers
             .SelectMany(_ => _.Value.AllParagraphs)
             .SelectMany(_ => _.Hyperlinks)
-            .Select(_ => _.Url)
+            .Select(_ => _.Url!)
             .ToList();
 }

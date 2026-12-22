@@ -1,4 +1,3 @@
-[TestFixture]
 public class AliasPropsTests
 {
     [Test]
@@ -23,19 +22,19 @@ public class AliasPropsTests
     }
 
     [Test]
-    public void EveryPublicTypeIsAliasedUnderBothPrefixes()
+    public async Task EveryPublicTypeIsAliasedUnderBothPrefixes()
     {
         var props = AliasProps.Generate();
 
         foreach (var type in AliasProps.PublicTypes())
         {
-            Assert.That(props, Does.Contain($"Alias=\"{AliasProps.Alias("W", type)}\""), type.Name);
-            Assert.That(props, Does.Contain($"Alias=\"{AliasProps.Alias("Word", type)}\""), type.Name);
+            await Assert.That(props).Contains($"Alias=\"{AliasProps.Alias("W", type)}\"").Because(type.Name);
+            await Assert.That(props).Contains($"Alias=\"{AliasProps.Alias("Word", type)}\"").Because(type.Name);
         }
     }
 
     [Test]
-    public void TheTypesThatCollideWithTheSdkAreCovered()
+    public async Task TheTypesThatCollideWithTheSdkAreCovered()
     {
         // The names that make the aliases necessary in the first place. Losing one of these from
         // the public surface would be a breaking change worth noticing here rather than in a
@@ -47,17 +46,17 @@ public class AliasPropsTests
         };
 
         var names = AliasProps.PublicTypes().Select(_ => _.Name).ToHashSet(StringComparer.Ordinal);
-        Assert.That(names, Is.SupersetOf(collisions));
+        await Assert.That(collisions.Except(names)).IsEmpty();
     }
 
     [Test]
-    public void InterfacesKeepTheirLeadingI()
+    public async Task InterfacesKeepTheirLeadingI()
     {
         // IFontView aliased as WIFontView would read as a type called WIFont; the prefix belongs
         // after the I, where it leaves the interface convention intact.
-        Assert.That(AliasProps.Alias("W", typeof(IFontView)), Is.EqualTo("IWFontView"));
-        Assert.That(AliasProps.Alias("Word", typeof(IFontView)), Is.EqualTo("IWordFontView"));
-        Assert.That(AliasProps.Alias("W", typeof(ParagraphView)), Is.EqualTo("WParagraphView"));
+        await Assert.That(AliasProps.Alias("W", typeof(IFontView))).IsEqualTo("IWFontView");
+        await Assert.That(AliasProps.Alias("Word", typeof(IFontView))).IsEqualTo("IWordFontView");
+        await Assert.That(AliasProps.Alias("W", typeof(ParagraphView))).IsEqualTo("WParagraphView");
     }
 
     static string Normalise(string value) =>
@@ -65,7 +64,7 @@ public class AliasPropsTests
 
     static string PropsPath()
     {
-        var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory != null &&
                !Directory.Exists(Path.Combine(directory.FullName, "OpenXmlKit", "buildTransitive")))
         {

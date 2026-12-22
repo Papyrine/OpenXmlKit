@@ -146,7 +146,11 @@ public static class SchemaOrderTable
         }
 
         var missing = used.Except(result.Keys).ToList();
-        Assert.That(missing, Is.Empty, "every prefix the table uses needs a namespace");
+        if (missing.Count > 0)
+        {
+            throw new InvalidOperationException($"Every prefix the table uses needs a namespace. Missing: {string.Join(", ", missing)}");
+        }
+
         return result;
     }
 

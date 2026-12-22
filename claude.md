@@ -23,13 +23,20 @@ All commands run from the repository root.
 
 ```bash
 dotnet build src --configuration Release -p:IsPackable=false
-dotnet test src --configuration Release
-dotnet test src/OpenXmlKit.Tests --filter "FullyQualifiedName~SchemaOrderTests"
+dotnet test --solution src/OpenXmlKit.slnx --configuration Release
+dotnet run --project src/OpenXmlKit.Tests -- --treenode-filter "/*/*/SchemaOrderTests/*"
 ```
 
-Tests are NUnit under VSTest, so `dotnet test` with `--filter` is correct here. (Parchment uses
-TUnit and needs `dotnet run --project` with `--treenode-filter` instead; that guidance is
-Parchment-only.)
+Tests are TUnit under Microsoft.Testing.Platform, which `global.json` selects, so VSTest's
+`--filter` and passing the path positionally to `dotnet test` do not work. Three things differ from
+NUnit in ways that matter here:
+
+- **Every assertion has to be awaited**; one that is not never runs. That also means a span cannot be
+  held across one.
+- **`IsEqualTo` on a collection compares references.** Compare contents with
+  `IsEquivalentTo(expected, CollectionOrdering.Matching)`. Leaving the ordering off ignores order,
+  which for a schema order test means it checks nothing.
+- **Tests run in parallel**, so none can share a file or mutable static state.
 
 ## Architecture
 
@@ -189,8 +196,8 @@ src/OpenXmlKit/
     PropertiesOverlay.cs                       merges stated properties onto existing ones
     Reading/                                   the read API: *View types and I*View interfaces
   Streaming/                                   forward-only package writer, namespace OpenXmlKit.Streaming
-src/OpenXmlKit.Tests/    NUnit; DocumentAssert.IsValid runs OpenXmlValidator on everything
-src/OpenXmlKit.Streaming.Tests/  NUnit; Verify.OpenXml snapshots of every package written
+src/OpenXmlKit.Tests/    TUnit; DocumentAssert.IsValid runs OpenXmlValidator on everything
+src/OpenXmlKit.Streaming.Tests/  TUnit; Verify.OpenXml snapshots of every package written
 src/AliasCheck/          compile-only proof that alias mode works
 src/OpenXmlKit.Benchmarks/
 ```

@@ -1,6 +1,5 @@
 using DocumentFormat.OpenXml.Wordprocessing;
 
-[TestFixture]
 public class WordMigrationGuide
 {
     [Test]

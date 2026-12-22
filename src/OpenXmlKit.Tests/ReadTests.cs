@@ -1,8 +1,7 @@
-[TestFixture]
 public class ReadTests
 {
     [Test]
-    public void RoundTripsContentAndFormatting()
+    public async Task RoundTripsContentAndFormatting()
     {
         byte[] bytes;
         using (var written = Document.Create())
@@ -23,19 +22,19 @@ public class ReadTests
         using var read = DocumentView.Open(bytes);
 
         var paragraphs = read.Body.Paragraphs.ToList();
-        Assert.That(paragraphs[0].StyleId, Is.EqualTo("Heading1"));
-        Assert.That(paragraphs[1].Text, Is.EqualTo("bold normal"));
-        Assert.That(paragraphs[1].Runs.First().Font.Bold.IsOn, Is.True);
-        Assert.That(paragraphs[1].Runs.Last().Font.Bold.IsSet, Is.False);
+        await Assert.That(paragraphs[0].StyleId).IsEqualTo("Heading1");
+        await Assert.That(paragraphs[1].Text).IsEqualTo("bold normal");
+        await Assert.That(paragraphs[1].Runs.First().Font.Bold.IsOn).IsTrue();
+        await Assert.That(paragraphs[1].Runs.Last().Font.Bold.IsSet).IsFalse();
 
         var table = read.Body.Tables.Single();
-        Assert.That(table.Format.Width, Is.EqualTo(Width.Percent(100)));
-        Assert.That(table.Rows.First().IsHeader, Is.True);
-        Assert.That(table.Rows.Last().Cells.Select(_ => _.Text), Is.EqualTo(["a", "1"]));
+        await Assert.That(table.Format.Width).IsEqualTo(Width.Percent(100));
+        await Assert.That(table.Rows.First().IsHeader).IsTrue();
+        await Assert.That(table.Rows.Last().Cells.Select(_ => _.Text)).IsEquivalentTo(["a", "1"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void UnitsSurviveTheRoundTrip()
+    public async Task UnitsSurviveTheRoundTrip()
     {
         byte[] bytes;
         using (var written = Document.Create())
@@ -52,13 +51,13 @@ public class ReadTests
 
         // Twips and half-points are both integers, so a round trip is exact only where the value
         // lands on one. 13.5pt is 27 half-points, and 2cm is 1134 twips.
-        Assert.That(sized.Format.SpaceAfter!.Value.TotalPoints, Is.EqualTo(6));
-        Assert.That(sized.Format.LeftIndent!.Value.TotalCentimeters, Is.EqualTo(2).Within(0.001));
-        Assert.That(sized.Runs.Last().Font.Size!.Value.TotalPoints, Is.EqualTo(13.5));
+        await Assert.That(sized.Format.SpaceAfter!.Value.TotalPoints).IsEqualTo(6);
+        await Assert.That(sized.Format.LeftIndent!.Value.TotalCentimeters).IsEqualTo(2).Within(0.001);
+        await Assert.That(sized.Runs.Last().Font.Size!.Value.TotalPoints).IsEqualTo(13.5);
     }
 
     [Test]
-    public void EffectiveFontWalksTheBasedOnChain()
+    public async Task EffectiveFontWalksTheBasedOnChain()
     {
         using var read = Read(
             document =>
@@ -90,13 +89,13 @@ public class ReadTests
 
         // Name from the document defaults, italic from the base style, size from the derived one:
         // each level overlays only what it states.
-        Assert.That(font.Name, Is.EqualTo("Calibri"));
-        Assert.That(font.Italic.IsOn, Is.True);
-        Assert.That(font.Size!.Value.TotalPoints, Is.EqualTo(14));
+        await Assert.That(font.Name).IsEqualTo("Calibri");
+        await Assert.That(font.Italic.IsOn).IsTrue();
+        await Assert.That(font.Size!.Value.TotalPoints).IsEqualTo(14);
     }
 
     [Test]
-    public void DirectFormattingBeatsEveryStyle()
+    public async Task DirectFormattingBeatsEveryStyle()
     {
         using var read = Read(
             document =>
@@ -112,11 +111,11 @@ public class ReadTests
 
         // The three-state toggle earning its keep: a plain bool could not express this, because
         // its false is indistinguishable from having said nothing.
-        Assert.That(font.Bold.IsOff, Is.True);
+        await Assert.That(font.Bold.IsOff).IsTrue();
     }
 
     [Test]
-    public void ParagraphStyleOutranksTableStyle()
+    public async Task ParagraphStyleOutranksTableStyle()
     {
         using var read = Read(
             document =>
@@ -132,11 +131,11 @@ public class ReadTests
         // The precedence rule that catches everybody: a table style sits below the paragraph style,
         // so branding a table through its table style alone loses to whatever Normal says. Naming
         // it here rather than leaving it to be rediscovered is most of why the resolver exists.
-        Assert.That(font.Name, Is.EqualTo("Calibri"));
+        await Assert.That(font.Name).IsEqualTo("Calibri");
     }
 
     [Test]
-    public void EffectiveFormatCarriesTheStyleThatSuppliedIt()
+    public async Task EffectiveFormatCarriesTheStyleThatSuppliedIt()
     {
         using var read = Read(
             document =>
@@ -157,13 +156,13 @@ public class ReadTests
 
         var format = read.Formatting.FormatFor(read.Body.Paragraphs.Single());
 
-        Assert.That(format.LeftIndent!.Value.TotalInches, Is.EqualTo(0.5).Within(0.001));
-        Assert.That(format.Alignment, Is.EqualTo(ParagraphAlignment.Right));
-        Assert.That(format.StyleId, Is.EqualTo("Quote"));
+        await Assert.That(format.LeftIndent!.Value.TotalInches).IsEqualTo(0.5).Within(0.001);
+        await Assert.That(format.Alignment).IsEqualTo(ParagraphAlignment.Right);
+        await Assert.That(format.StyleId).IsEqualTo("Quote");
     }
 
     [Test]
-    public void AStyleChainThatLoopsDoesNotHang()
+    public async Task AStyleChainThatLoopsDoesNotHang()
     {
         using var read = Read(
             document =>
@@ -176,13 +175,13 @@ public class ReadTests
         var paragraph = read.Body.Paragraphs.Single();
 
         // A hand-edited template can carry a cycle, and walking it naively never terminates.
-        Assert.That(
-            () => read.Formatting.FontFor(paragraph.Runs.Single(), paragraph),
-            NUnit.Framework.Throws.Nothing);
+        await Assert.That(
+            () => read.Formatting.FontFor(paragraph.Runs.Single(), paragraph))
+            .ThrowsNothing();
     }
 
     [Test]
-    public void SectionsAndPageSetupAreReadBack()
+    public async Task SectionsAndPageSetupAreReadBack()
     {
         using var read = Read(
             document =>
@@ -195,13 +194,13 @@ public class ReadTests
 
         var sections = read.Sections.ToList();
 
-        Assert.That(sections, Has.Count.EqualTo(2));
-        Assert.That(sections[0].PageSetup.Orientation, Is.EqualTo(PageOrientation.Portrait));
-        Assert.That(sections[1].PageSetup.Orientation, Is.EqualTo(PageOrientation.Landscape));
+        await Assert.That(sections).Count().IsEqualTo(2);
+        await Assert.That(sections[0].PageSetup.Orientation).IsEqualTo(PageOrientation.Portrait);
+        await Assert.That(sections[1].PageSetup.Orientation).IsEqualTo(PageOrientation.Landscape);
     }
 
     [Test]
-    public void HeadersAreReachableFromTheirSection()
+    public async Task HeadersAreReachableFromTheirSection()
     {
         using var read = Read(
             document =>
@@ -212,34 +211,34 @@ public class ReadTests
 
         var header = read.Sections.Last().Headers.Single();
 
-        Assert.That(header.Key, Is.EqualTo(HeaderFooterKind.Default));
-        Assert.That(header.Value.Text, Is.EqualTo("OFFICIAL"));
+        await Assert.That(header.Key).IsEqualTo(HeaderFooterKind.Default);
+        await Assert.That(header.Value.Text).IsEqualTo("OFFICIAL");
     }
 
     [Test]
-    public void StylesAreReadBackWithTheirInheritance()
+    public async Task StylesAreReadBackWithTheirInheritance()
     {
         using var read = Read(document => document.Styles.EnsureBuiltIn(BuiltInStyle.TableGrid));
 
         var grid = read.Styles[BuiltInStyle.TableGrid];
 
-        Assert.That(grid, Is.Not.Null);
-        Assert.That(grid!.Value.BasedOn, Is.EqualTo("TableNormal"));
-        Assert.That(grid.Value.Kind, Is.EqualTo(StyleKind.Table));
+        await Assert.That(grid).IsNotNull();
+        await Assert.That(grid!.Value.BasedOn).IsEqualTo("TableNormal");
+        await Assert.That(grid.Value.Kind).IsEqualTo(StyleKind.Table);
     }
 
     [Test]
-    public void BookmarksAreReadBack()
+    public async Task BookmarksAreReadBack()
     {
         using var read = Read(
             document => document.Body.AddParagraph()
                 .AddBookmark(document, "du3", _ => _.Append("The third update")));
 
-        Assert.That(read.Body.Paragraphs.Single().BookmarkNames, Is.EqualTo(["du3"]));
+        await Assert.That(read.Body.Paragraphs.Single().BookmarkNames).IsEquivalentTo(["du3"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void OpeningADocumentContinuesItsNumberingIdsRatherThanColliding()
+    public async Task OpeningADocumentContinuesItsNumberingIdsRatherThanColliding()
     {
         byte[] bytes;
         int firstId;
@@ -262,7 +261,7 @@ public class ReadTests
 
         // Continuing rather than restarting is what stops a second call quietly taking over the
         // numbering of the first.
-        Assert.That(second.NumberingId, Is.GreaterThan(firstId));
+        await Assert.That(second.NumberingId).IsGreaterThan(firstId);
     }
 
     static DocumentView Read(Action<Document> build)

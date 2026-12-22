@@ -1,6 +1,5 @@
 using DocumentFormat.OpenXml.Spreadsheet;
 
-[TestFixture]
 public class SpreadsheetMigrationGuide
 {
     [Test]

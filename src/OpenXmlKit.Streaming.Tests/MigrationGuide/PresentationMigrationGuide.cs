@@ -4,7 +4,6 @@ using DocumentFormat.OpenXml.Presentation;
 // be aliased. We default to Presentation and reach for Drawing.* explicitly.
 using Drawing = DocumentFormat.OpenXml.Drawing;
 
-[TestFixture]
 public class PresentationMigrationGuide
 {
     [Test]

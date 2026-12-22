@@ -1,4 +1,3 @@
-[TestFixture]
 public class BuildTests
 {
     [Test]
@@ -9,7 +8,7 @@ public class BuildTests
     }
 
     [Test]
-    public void ParagraphsAndRuns()
+    public async Task ParagraphsAndRuns()
     {
         using var document = Document.Create();
         document.Body
@@ -22,11 +21,11 @@ public class BuildTests
 
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
-        Assert.That(read.Body.Text, Is.EqualTo("Plain text.\nBold and italic and coloured."));
+        await Assert.That(read.Body.Text).IsEqualTo("Plain text.\nBold and italic and coloured.");
     }
 
     [Test]
-    public void NewlinesBecomeBreaksAndTabsBecomeTabs()
+    public async Task NewlinesBecomeBreaksAndTabsBecomeTabs()
     {
         using var document = Document.Create();
         document.Body.Paragraph("first\nsecond\tindented");
@@ -36,24 +35,24 @@ public class BuildTests
 
         // Word ignores both characters inside a text element, so a value carrying its own line
         // breaks would otherwise run together on one line.
-        Assert.That(xml, Does.Contain("<w:br />"));
-        Assert.That(xml, Does.Contain("<w:tab />"));
+        await Assert.That(xml).Contains("<w:br />");
+        await Assert.That(xml).Contains("<w:tab />");
         using var read = DocumentAssert.Read(document);
-        Assert.That(read.Body.Text, Is.EqualTo("first\nsecond\tindented"));
+        await Assert.That(read.Body.Text).IsEqualTo("first\nsecond\tindented");
     }
 
     [Test]
-    public void WhitespaceIsPreserved()
+    public async Task WhitespaceIsPreserved()
     {
         using var document = Document.Create();
         document.Body.Paragraph("  leading and trailing  ");
 
         DocumentAssert.IsValid(document);
-        Assert.That(DocumentAssert.MainPartXml(document), Does.Contain("xml:space=\"preserve\""));
+        await Assert.That(DocumentAssert.MainPartXml(document)).Contains("xml:space=\"preserve\"");
     }
 
     [Test]
-    public void ToggleOffCancelsAnInheritedStyle()
+    public async Task ToggleOffCancelsAnInheritedStyle()
     {
         using var document = Document.Create();
         var paragraph = document.Body.AddParagraph();
@@ -64,11 +63,11 @@ public class BuildTests
 
         // The point of the three-state toggle: an explicit off has to reach the file, or a run in a
         // bold style can never be un-bolded.
-        Assert.That(xml, Does.Contain("<w:b w:val=\"false\" />"));
+        await Assert.That(xml).Contains("<w:b w:val=\"false\" />");
     }
 
     [Test]
-    public void ToggleInheritWritesNothing()
+    public async Task ToggleInheritWritesNothing()
     {
         using var document = Document.Create();
         document.Body.AddParagraph().AddRun("plain");
@@ -76,23 +75,23 @@ public class BuildTests
         var xml = DocumentAssert.MainPartXml(document);
         DocumentAssert.IsValid(document);
 
-        Assert.That(xml, Does.Not.Contain("<w:b "));
-        Assert.That(xml, Does.Not.Contain("<w:b/"));
-        Assert.That(xml, Does.Not.Contain("<w:rPr"));
+        await Assert.That(xml).DoesNotContain("<w:b ");
+        await Assert.That(xml).DoesNotContain("<w:b/");
+        await Assert.That(xml).DoesNotContain("<w:rPr");
     }
 
     [Test]
-    public void FontSizeIsWrittenInHalfPoints()
+    public async Task FontSizeIsWrittenInHalfPoints()
     {
         using var document = Document.Create();
         document.Body.AddParagraph().AddRun("twelve point").Font.Size = 12;
 
         DocumentAssert.IsValid(document);
-        Assert.That(DocumentAssert.MainPartXml(document), Does.Contain("<w:sz w:val=\"24\" />"));
+        await Assert.That(DocumentAssert.MainPartXml(document)).Contains("<w:sz w:val=\"24\" />");
     }
 
     [Test]
-    public void BorderWidthIsWrittenInEighthsOfAPoint()
+    public async Task BorderWidthIsWrittenInEighthsOfAPoint()
     {
         using var document = Document.Create();
         document.Body.AddTable(
@@ -102,11 +101,11 @@ public class BuildTests
 
         DocumentAssert.IsValid(document);
         // Half a point is four eighths — the same attribute name as font size, a different unit.
-        Assert.That(DocumentAssert.MainPartXml(document), Does.Contain("w:sz=\"4\""));
+        await Assert.That(DocumentAssert.MainPartXml(document)).Contains("w:sz=\"4\"");
     }
 
     [Test]
-    public void TableWithPercentageWidths()
+    public async Task TableWithPercentageWidths()
     {
         using var document = Document.Create();
         document.Body.AddTable(
@@ -121,12 +120,12 @@ public class BuildTests
         DocumentAssert.IsValid(document);
 
         // Word encodes a percentage as fiftieths of a percent.
-        Assert.That(xml, Does.Contain("w:w=\"5000\" w:type=\"pct\""));
-        Assert.That(xml, Does.Contain("w:w=\"1100\" w:type=\"pct\""));
+        await Assert.That(xml).Contains("w:w=\"5000\" w:type=\"pct\"");
+        await Assert.That(xml).Contains("w:w=\"1100\" w:type=\"pct\"");
     }
 
     [Test]
-    public void TableGridIsWrittenEvenWithoutDeclaredWidths()
+    public async Task TableGridIsWrittenEvenWithoutDeclaredWidths()
     {
         using var document = Document.Create();
         document.Body.AddTable(_ => _.Row("a", "b", "c"));
@@ -136,11 +135,11 @@ public class BuildTests
 
         // A grid narrower than a row makes Word drop the surplus cells, so one column per cell is
         // written whether or not any widths were declared.
-        Assert.That(Regex.Matches(xml, "<w:gridCol").Count, Is.EqualTo(3));
+        await Assert.That(Regex.Matches(xml, "<w:gridCol").Count).IsEqualTo(3);
     }
 
     [Test]
-    public void TableCellShadingAndSpans()
+    public async Task TableCellShadingAndSpans()
     {
         using var document = Document.Create();
         document.Body.AddTable(
@@ -153,12 +152,12 @@ public class BuildTests
         var xml = DocumentAssert.MainPartXml(document);
         DocumentAssert.IsValid(document);
 
-        Assert.That(xml, Does.Contain("w:fill=\"E0E8F2\""));
-        Assert.That(xml, Does.Contain("<w:gridSpan w:val=\"2\" />"));
+        await Assert.That(xml).Contains("w:fill=\"E0E8F2\"");
+        await Assert.That(xml).Contains("<w:gridSpan w:val=\"2\" />");
     }
 
     [Test]
-    public void HeaderRowRepeatsAcrossPages()
+    public async Task HeaderRowRepeatsAcrossPages()
     {
         using var document = Document.Create();
         document.Body.AddTable(
@@ -169,11 +168,11 @@ public class BuildTests
         var xml = DocumentAssert.MainPartXml(document);
         DocumentAssert.IsValid(document);
 
-        Assert.That(xml, Does.Contain("<w:tblHeader"));
+        await Assert.That(xml).Contains("<w:tblHeader");
     }
 
     [Test]
-    public void BuiltInStylesAreSeededWithTheirDependencies()
+    public async Task BuiltInStylesAreSeededWithTheirDependencies()
     {
         using var document = Document.Create();
         document.Styles.EnsureBuiltIn(BuiltInStyle.TableGrid);
@@ -182,27 +181,27 @@ public class BuildTests
         var styles = DocumentAssert.PartXml(document, "styles");
         DocumentAssert.IsValid(document);
 
-        Assert.That(styles, Is.Not.Null);
+        await Assert.That(styles).IsNotNull();
         // TableGrid draws borders and nothing else; the cell padding comes from TableNormal, so
         // asking for one has to bring the other.
-        Assert.That(styles, Does.Contain("w:styleId=\"TableGrid\""));
-        Assert.That(styles, Does.Contain("w:styleId=\"TableNormal\""));
+        await Assert.That(styles).Contains("w:styleId=\"TableGrid\"");
+        await Assert.That(styles).Contains("w:styleId=\"TableNormal\"");
     }
 
     [Test]
-    public void EnsureBuiltInLeavesAnExistingDefinitionAlone()
+    public async Task EnsureBuiltInLeavesAnExistingDefinitionAlone()
     {
         using var document = Document.Create();
         var mine = document.Styles.Add(StyleKind.Table, "TableGrid", "My Table Grid");
         document.Styles.EnsureBuiltIn(BuiltInStyle.TableGrid);
 
-        Assert.That(document.Styles["TableGrid"]!.Name, Is.EqualTo("My Table Grid"));
-        Assert.That(document.Styles["TableGrid"], Is.SameAs(mine));
+        await Assert.That(document.Styles["TableGrid"]!.Name).IsEqualTo("My Table Grid");
+        await Assert.That(document.Styles["TableGrid"]).IsSameReferenceAs(mine);
         DocumentAssert.IsValid(document);
     }
 
     [Test]
-    public void HeadingsCarryOutlineLevels()
+    public async Task HeadingsCarryOutlineLevels()
     {
         using var document = Document.Create();
         document.Builder
@@ -212,14 +211,14 @@ public class BuildTests
         var styles = DocumentAssert.PartXml(document, "styles");
         DocumentAssert.IsValid(document);
 
-        Assert.That(DocumentAssert.MainPartXml(document), Does.Contain("<w:pStyle w:val=\"Heading1\" />"));
+        await Assert.That(DocumentAssert.MainPartXml(document)).Contains("<w:pStyle w:val=\"Heading1\" />");
         // Level 0, because Word counts outline levels from zero. This is what puts a heading in the
         // navigation pane and in a generated table of contents.
-        Assert.That(styles, Does.Contain("<w:outlineLvl w:val=\"0\" />"));
+        await Assert.That(styles).Contains("<w:outlineLvl w:val=\"0\" />");
     }
 
     [Test]
-    public void NumberedAndBulletedLists()
+    public async Task NumberedAndBulletedLists()
     {
         using var document = Document.Create();
         var numbered = document.Numbering.AddNumbered();
@@ -237,13 +236,13 @@ public class BuildTests
         var numbering = DocumentAssert.PartXml(document, "numbering");
         DocumentAssert.IsValid(document);
 
-        Assert.That(numbering, Is.Not.Null);
-        Assert.That(numbered.NumberingId, Is.Not.EqualTo(bullets.NumberingId));
-        Assert.That(DocumentAssert.MainPartXml(document), Does.Contain("<w:numPr>"));
+        await Assert.That(numbering).IsNotNull();
+        await Assert.That(numbered.NumberingId).IsNotEqualTo(bullets.NumberingId);
+        await Assert.That(DocumentAssert.MainPartXml(document)).Contains("<w:numPr>");
     }
 
     [Test]
-    public void RestartedListSharesAppearanceButNotCounting()
+    public async Task RestartedListSharesAppearanceButNotCounting()
     {
         using var document = Document.Create();
         var first = document.Numbering.AddNumbered();
@@ -255,15 +254,15 @@ public class BuildTests
         DocumentAssert.IsValid(document);
         var numbering = DocumentAssert.PartXml(document, "numbering")!;
 
-        Assert.That(second.NumberingId, Is.Not.EqualTo(first.NumberingId));
+        await Assert.That(second.NumberingId).IsNotEqualTo(first.NumberingId);
         // One appearance, two instances: the numbering belongs to the instance, so the second list
         // counts from the start while looking identical.
-        Assert.That(Regex.Matches(numbering, "<w:abstractNum ").Count, Is.EqualTo(1));
-        Assert.That(Regex.Matches(numbering, "<w:num ").Count, Is.EqualTo(2));
+        await Assert.That(Regex.Matches(numbering, "<w:abstractNum ").Count).IsEqualTo(1);
+        await Assert.That(Regex.Matches(numbering, "<w:num ").Count).IsEqualTo(2);
     }
 
     [Test]
-    public void PageSetupAndLandscapeSection()
+    public async Task PageSetupAndLandscapeSection()
     {
         using var document = Document.Create();
         document.Body.Section.PageSetup.SetA4();
@@ -277,15 +276,15 @@ public class BuildTests
         var xml = DocumentAssert.MainPartXml(document);
         DocumentAssert.IsValid(document);
 
-        Assert.That(xml, Does.Contain("w:orient=\"landscape\""));
+        await Assert.That(xml).Contains("w:orient=\"landscape\"");
         // A4 portrait is 11906 x 16838 twips; landscape is the same numbers the other way round,
         // because Word takes the measurements literally rather than reading the flag.
-        Assert.That(xml, Does.Contain("w:w=\"11906\" w:h=\"16838\""));
-        Assert.That(xml, Does.Contain("w:w=\"16838\" w:h=\"11906\""));
+        await Assert.That(xml).Contains("w:w=\"11906\" w:h=\"16838\"");
+        await Assert.That(xml).Contains("w:w=\"16838\" w:h=\"11906\"");
     }
 
     [Test]
-    public void HeaderReferencesLeadSectionProperties()
+    public async Task HeaderReferencesLeadSectionProperties()
     {
         using var document = Document.Create();
         document.Body.Section.PageSetup.SetA4();
@@ -301,12 +300,12 @@ public class BuildTests
         var sectionStart = xml.IndexOf("<w:sectPr", StringComparison.Ordinal);
         var headerAt = xml.IndexOf("<w:headerReference", sectionStart, StringComparison.Ordinal);
         var pageSizeAt = xml.IndexOf("<w:pgSz", sectionStart, StringComparison.Ordinal);
-        Assert.That(headerAt, Is.GreaterThan(-1));
-        Assert.That(headerAt, Is.LessThan(pageSizeAt));
+        await Assert.That(headerAt).IsGreaterThan(-1);
+        await Assert.That(headerAt).IsLessThan(pageSizeAt);
     }
 
     [Test]
-    public void FirstPageHeaderSetsTheFlagThatMakesItShow()
+    public async Task FirstPageHeaderSetsTheFlagThatMakesItShow()
     {
         using var document = Document.Create();
         document.Body.Section.AddHeader(HeaderFooterKind.First).Paragraph("Cover");
@@ -315,11 +314,11 @@ public class BuildTests
         DocumentAssert.IsValid(document);
         // Without titlePg the header is stored and never rendered, which is a silent failure worth
         // not leaving to the caller.
-        Assert.That(DocumentAssert.MainPartXml(document), Does.Contain("<w:titlePg />"));
+        await Assert.That(DocumentAssert.MainPartXml(document)).Contains("<w:titlePg />");
     }
 
     [Test]
-    public void CursorBuilderAndNestedBuilderProduceTheSameTable()
+    public async Task CursorBuilderAndNestedBuilderProduceTheSameTable()
     {
         using var nested = Document.Create();
         nested.Body.Append(
@@ -347,13 +346,15 @@ public class BuildTests
 
         using var readNested = DocumentAssert.Read(nested);
         using var readCursor = DocumentAssert.Read(cursor);
-        Assert.That(
-            readCursor.Body.Tables.Single().Rows.Single().Cells.Select(_ => _.Text),
-            Is.EqualTo(readNested.Body.Tables.Single().Rows.Single().Cells.Select(_ => _.Text)));
+        await Assert.That(
+                readCursor.Body.Tables.Single().Rows.Single().Cells.Select(_ => _.Text))
+            .IsEquivalentTo(
+                readNested.Body.Tables.Single().Rows.Single().Cells.Select(_ => _.Text),
+                CollectionOrdering.Matching);
     }
 
     [Test]
-    public void PushFormattingRestoresEverythingItSaved()
+    public async Task PushFormattingRestoresEverythingItSaved()
     {
         using var document = Document.Create();
         var builder = document.Builder;
@@ -371,23 +372,23 @@ public class BuildTests
         builder.Writeln("outer");
         DocumentAssert.IsValid(document);
 
-        Assert.That(builder.Font.Bold.IsOn, Is.True);
-        Assert.That(builder.Font.Italic.IsSet, Is.False);
-        Assert.That(builder.ParagraphFormat.Alignment, Is.EqualTo(ParagraphAlignment.Center));
+        await Assert.That(builder.Font.Bold.IsOn).IsTrue();
+        await Assert.That(builder.Font.Italic.IsSet).IsFalse();
+        await Assert.That(builder.ParagraphFormat.Alignment).IsEqualTo(ParagraphAlignment.Center);
     }
 
     [Test]
-    public void SymbolCharacterDrawsACheckbox()
+    public async Task SymbolCharacterDrawsACheckbox()
     {
         using var document = Document.Create();
         document.Body.AddParagraph().AddRun().AppendSymbol("Wingdings", '');
 
         DocumentAssert.IsValid(document);
-        Assert.That(DocumentAssert.MainPartXml(document), Does.Contain("w:font=\"Wingdings\""));
+        await Assert.That(DocumentAssert.MainPartXml(document)).Contains("w:font=\"Wingdings\"");
     }
 
     [Test]
-    public void RawElementsCanBeAppended()
+    public async Task RawElementsCanBeAppended()
     {
         using var document = Document.Create();
         // The escape hatch: anything the library does not model is still reachable.
@@ -396,11 +397,11 @@ public class BuildTests
 
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
-        Assert.That(read.Body.Text, Is.EqualTo("raw"));
+        await Assert.That(read.Body.Text).IsEqualTo("raw");
     }
 
     [Test]
-    public void BuiltTableCanBeHandedOverAsARawElement()
+    public async Task BuiltTableCanBeHandedOverAsARawElement()
     {
         var table = Table.Create()
             .Width(Width.Percent(100))
@@ -412,6 +413,6 @@ public class BuildTests
 
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
-        Assert.That(read.Body.Tables.Single().Rows.Single().Cells.Count(), Is.EqualTo(2));
+        await Assert.That(read.Body.Tables.Single().Rows.Single().Cells.Count()).IsEqualTo(2);
     }
 }

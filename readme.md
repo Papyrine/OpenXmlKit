@@ -61,7 +61,7 @@ document.Body.AddTable(
 
 var bytes = document.ToArray();
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L11-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-NestedBuilder' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L10-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-NestedBuilder' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The cursor suits a document written front to back:
@@ -90,7 +90,7 @@ using (builder.Row())
     builder.Write("B");
 }
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L36-L59' title='Snippet source file'>snippet source</a> | <a href='#snippet-CursorBuilder' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L35-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-CursorBuilder' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `PushFormatting` scopes character, paragraph, cell, row and table formatting together, and every
@@ -110,10 +110,10 @@ using var document = DocumentView.Open(source);
 
 foreach (var paragraph in document.Body.Paragraphs)
 {
-    TestContext.Out.WriteLine(paragraph.Text);
+    Console.WriteLine(paragraph.Text);
 }
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L71-L80' title='Snippet source file'>snippet source</a> | <a href='#snippet-Reading' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L70-L79' title='Snippet source file'>snippet source</a> | <a href='#snippet-Reading' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The part worth knowing about is the resolver, which answers what formatting *applies* rather than
@@ -124,7 +124,7 @@ what is written:
 ```cs
 var font = document.Formatting.FontFor(run, paragraph, tableStyleId: "Branded");
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L97-L101' title='Snippet source file'>snippet source</a> | <a href='#snippet-ResolvingFormatting' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L96-L100' title='Snippet source file'>snippet source</a> | <a href='#snippet-ResolvingFormatting' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Content that is not plain text is reachable too — a link resolves back to the address it points at,
@@ -136,18 +136,18 @@ actually draws for it:
 ```cs
 // A link, with the relationship resolved back to the address it points at.
 var link = paragraphs[0].Hyperlinks.Single();
-TestContext.Out.WriteLine($"{link.Text} -> {link.Url}");
+Console.WriteLine($"{link.Text} -> {link.Url}");
 
 // A field, with the instruction and the value Word cached for it.
 var field = paragraphs[1].Fields.Single();
-TestContext.Out.WriteLine($"{field.Code} = {field.Value}");
+Console.WriteLine($"{field.Code} = {field.Value}");
 
 // A list paragraph says only which list it is in and how deep; the numbering says what
 // that actually draws.
 var level = document.Numbering.LevelFor(paragraphs[2].List!.Value)!;
-TestContext.Out.WriteLine($"{level.Format} in {level.Font.Name}");
+Console.WriteLine($"{level.Format} in {level.Font.Name}");
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L120-L135' title='Snippet source file'>snippet source</a> | <a href='#snippet-ReadingContent' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L119-L134' title='Snippet source file'>snippet source</a> | <a href='#snippet-ReadingContent' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Each of those is its own view: `HyperlinkView` resolves the relationship back to the address, and
@@ -208,7 +208,7 @@ document.Body.AddTable(
         table.Row("Grant", "1,200");
     });
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L147-L180' title='Snippet source file'>snippet source</a> | <a href='#snippet-TableStyles' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L146-L179' title='Snippet source file'>snippet source</a> | <a href='#snippet-TableStyles' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Each block is a `TableStyleConditional`, and reading one back is `StyleView.ConditionalFormats`.
@@ -305,7 +305,7 @@ writer.WritePart(
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
     new Document(new Body(new Paragraph(new Run(new Text("Forward-only!"))))));
 ```
-<sup><a href='/src/OpenXmlKit.Streaming.Tests/Samples.Word.cs#L31-L38' title='Snippet source file'>snippet source</a> | <a href='#snippet-streaming-document-factory' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Streaming.Tests/Samples.Word.cs#L30-L37' title='Snippet source file'>snippet source</a> | <a href='#snippet-streaming-document-factory' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 It takes the SDK's own elements, not the `Document` and `Paragraph` above, and needs .NET 10 or
@@ -350,7 +350,7 @@ var raw = table.ToOpenXml();
 using var document = Document.Create();
 document.Body.AppendElement(raw);
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L190-L198' title='Snippet source file'>snippet source</a> | <a href='#snippet-EscapeHatch' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Samples.cs#L189-L197' title='Snippet source file'>snippet source</a> | <a href='#snippet-EscapeHatch' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 This is deliberate and load-bearing. A library migrating onto OpenXmlKit does so a piece at a time,
@@ -398,7 +398,7 @@ dotnet build src --configuration Release -p:IsPackable=false
 ```
 
 ```bash
-dotnet test src --configuration Release
+dotnet test --solution src/OpenXmlKit.slnx --configuration Release
 ```
 
 Every test that produces a document runs it through `OpenXmlValidator`. That is the check the whole

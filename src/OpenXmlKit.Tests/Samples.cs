@@ -2,11 +2,10 @@
 /// The readme's examples, run as tests so they are known to compile and to produce a document Word
 /// will open. MarkdownSnippets pulls them into the readme from the region markers.
 /// </summary>
-[TestFixture]
 public class Samples
 {
     [Test]
-    public void NestedBuilder()
+    public async Task NestedBuilder()
     {
         #region NestedBuilder
 
@@ -27,11 +26,11 @@ public class Samples
 
         DocumentAssert.IsValid(bytes);
         using var read = DocumentView.Open(bytes);
-        Assert.That(read.Body.Tables.Single().Rows.Single().Cells.First().Text, Is.EqualTo("Source"));
+        await Assert.That(read.Body.Tables.Single().Rows.Single().Cells.First().Text).IsEqualTo("Source");
     }
 
     [Test]
-    public void CursorBuilder()
+    public async Task CursorBuilder()
     {
         #region CursorBuilder
 
@@ -60,11 +59,11 @@ public class Samples
 
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
-        Assert.That(read.Body.Tables.Single().Rows.Single().Cells.Count(), Is.EqualTo(2));
+        await Assert.That(read.Body.Tables.Single().Rows.Single().Cells.Count()).IsEqualTo(2);
     }
 
     [Test]
-    public void Reading()
+    public async Task Reading()
     {
         var source = BuildSource();
 
@@ -74,16 +73,16 @@ public class Samples
 
         foreach (var paragraph in document.Body.Paragraphs)
         {
-            TestContext.Out.WriteLine(paragraph.Text);
+            Console.WriteLine(paragraph.Text);
         }
 
         #endregion
 
-        Assert.That(document.Body.Paragraphs.First().Text, Is.EqualTo("Delivery update"));
+        await Assert.That(document.Body.Paragraphs.First().Text).IsEqualTo("Delivery update");
     }
 
     [Test]
-    public void ResolvingFormatting()
+    public async Task ResolvingFormatting()
     {
         using var built = Document.Create();
         built.Styles.Add(StyleKind.Table, "Branded", "Branded", style => style.Font.Name = "Georgia");
@@ -100,11 +99,11 @@ public class Samples
 
         #endregion
 
-        Assert.That(font.Name, Is.EqualTo("Calibri"));
+        await Assert.That(font.Name).IsEqualTo("Calibri");
     }
 
     [Test]
-    public void ReadingContent()
+    public async Task ReadingContent()
     {
         using var built = Document.Create();
         built.Body.AddParagraph("See ").AddLink(built, "https://example.org/report", "the report");
@@ -121,22 +120,22 @@ public class Samples
 
         // A link, with the relationship resolved back to the address it points at.
         var link = paragraphs[0].Hyperlinks.Single();
-        TestContext.Out.WriteLine($"{link.Text} -> {link.Url}");
+        Console.WriteLine($"{link.Text} -> {link.Url}");
 
         // A field, with the instruction and the value Word cached for it.
         var field = paragraphs[1].Fields.Single();
-        TestContext.Out.WriteLine($"{field.Code} = {field.Value}");
+        Console.WriteLine($"{field.Code} = {field.Value}");
 
         // A list paragraph says only which list it is in and how deep; the numbering says what
         // that actually draws.
         var level = document.Numbering.LevelFor(paragraphs[2].List!.Value)!;
-        TestContext.Out.WriteLine($"{level.Format} in {level.Font.Name}");
+        Console.WriteLine($"{level.Format} in {level.Font.Name}");
 
         #endregion
 
-        Assert.That(link.Url, Is.EqualTo("https://example.org/report"));
-        Assert.That(field.Code, Is.EqualTo("PAGE"));
-        Assert.That(level.Format, Is.EqualTo(NumberFormat.Bullet));
+        await Assert.That(link.Url).IsEqualTo("https://example.org/report");
+        await Assert.That(field.Code).IsEqualTo("PAGE");
+        await Assert.That(level.Format).IsEqualTo(NumberFormat.Bullet);
     }
 
     [Test]

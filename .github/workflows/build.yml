@@ -55,10 +55,10 @@ jobs:
         # Packs as a side effect (GeneratePackageOnBuild), populating ./nugets.
         run: dotnet build src --configuration Release ${{ env.VERSION_ARGUMENT }}
 
-      # NUnit under VSTest, so the solution directory is passed positionally rather than with
-      # --solution, which is the Microsoft.Testing.Platform form.
+      # TUnit under Microsoft.Testing.Platform, which global.json selects. The solution has to be
+      # passed with --solution; the positional form is VSTest's.
       - name: Test
-        run: dotnet test src --configuration Release --no-build --no-restore
+        run: dotnet test --solution src/OpenXmlKit.slnx --configuration Release --no-build --no-restore
 
       - name: Upload received on failure
         if: failure()

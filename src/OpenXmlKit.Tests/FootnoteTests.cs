@@ -8,11 +8,10 @@
 /// a paragraph, a table, or the container itself — did not, and a table added through a kept
 /// container had no <c>tblPr</c> or <c>tblGrid</c>, which the validator rejects.
 /// </remarks>
-[TestFixture]
 public class FootnoteTests
 {
     [Test]
-    public void FormattingSetAfterAddFootnoteReturnsLands()
+    public async Task FormattingSetAfterAddFootnoteReturnsLands()
     {
         using var document = Document.Create();
         Paragraph? note = null;
@@ -35,16 +34,16 @@ public class FootnoteTests
         var paragraphs = read.Footnotes.Single().Body.Paragraphs.ToList();
 
         // The note's own first paragraph, which carries the number, is flushed the same way.
-        Assert.That(paragraphs[0].StyleId, Is.EqualTo("FootnoteText"));
-        Assert.That(paragraphs[1].Text, Is.EqualTo("Against the revised schedule."));
-        Assert.That(paragraphs[1].Format.Alignment, Is.EqualTo(ParagraphAlignment.Center));
-        Assert.That(
-            read.Footnotes.Single().Body.Tables.Single().Format.Width,
-            Is.EqualTo(Width.Percent(100)));
+        await Assert.That(paragraphs[0].StyleId).IsEqualTo("FootnoteText");
+        await Assert.That(paragraphs[1].Text).IsEqualTo("Against the revised schedule.");
+        await Assert.That(paragraphs[1].Format.Alignment).IsEqualTo(ParagraphAlignment.Center);
+        await Assert.That(
+            read.Footnotes.Single().Body.Tables.Single().Format.Width)
+            .IsEqualTo(Width.Percent(100));
     }
 
     [Test]
-    public void ContentAddedThroughAKeptContainerIsFlushed()
+    public async Task ContentAddedThroughAKeptContainerIsFlushed()
     {
         using var document = Document.Create();
         BlockContainer? container = null;
@@ -56,14 +55,14 @@ public class FootnoteTests
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
         var table = read.Footnotes.Single().Body.Tables.Single();
-        Assert.That(table.Text, Does.Contain("cell"));
+        await Assert.That(table.Text).Contains("cell");
         var element = table.ToOpenXml();
-        Assert.That(element.GetFirstChild<W.TableProperties>(), Is.Not.Null);
-        Assert.That(element.GetFirstChild<W.TableGrid>(), Is.Not.Null);
+        await Assert.That(element.GetFirstChild<W.TableProperties>()).IsNotNull();
+        await Assert.That(element.GetFirstChild<W.TableGrid>()).IsNotNull();
     }
 
     [Test]
-    public void EditsAfterASaveLandWithoutDuplicating()
+    public async Task EditsAfterASaveLandWithoutDuplicating()
     {
         using var document = Document.Create();
         Paragraph? note = null;
@@ -77,12 +76,12 @@ public class FootnoteTests
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
         var footnote = read.Footnotes.Single();
-        Assert.That(footnote.Body.Paragraphs.Last().Format.Alignment, Is.EqualTo(ParagraphAlignment.Right));
+        await Assert.That(footnote.Body.Paragraphs.Last().Format.Alignment).IsEqualTo(ParagraphAlignment.Right);
 
         // A flush rebuilds the properties rather than adding to them, so two leave one of each.
         foreach (var paragraph in footnote.ToOpenXml().Elements<W.Paragraph>())
         {
-            Assert.That(paragraph.Elements<W.ParagraphProperties>().Count(), Is.EqualTo(1));
+            await Assert.That(paragraph.Elements<W.ParagraphProperties>().Count()).IsEqualTo(1);
         }
     }
 }

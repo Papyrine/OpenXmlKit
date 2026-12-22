@@ -8,11 +8,10 @@
 /// back and Word showed one table with every row. The paragraph is kept where it is needed: before
 /// another table, and at the end of the cell.
 /// </remarks>
-[TestFixture]
 public class NestedTableTests
 {
     [Test]
-    public void TwoNestedTablesStayTwoTables()
+    public async Task TwoNestedTablesStayTwoTables()
     {
         using var document = Document.Create();
         var cell = OuterCell(document);
@@ -22,37 +21,37 @@ public class NestedTableTests
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
         var view = SingleCell(read);
-        Assert.That(Blocks(view), Is.EqualTo(["table", "empty", "table", "empty"]));
-        Assert.That(
-            view.Tables.Select(_ => _.Rows.Single().Cells.Single().Text),
-            Is.EqualTo(["first", "second"]));
-        Assert.That(view.Text, Is.EqualTo("first\n\nsecond\n"));
+        await Assert.That(Blocks(view)).IsEquivalentTo(["table", "empty", "table", "empty"], CollectionOrdering.Matching);
+        await Assert.That(
+            view.Tables.Select(_ => _.Rows.Single().Cells.Single().Text))
+            .IsEquivalentTo(["first", "second"], CollectionOrdering.Matching);
+        await Assert.That(view.Text).IsEqualTo("first\n\nsecond\n");
     }
 
     [Test]
-    public void AParagraphAfterANestedTableTakesTheSeparatorsPlace()
+    public async Task AParagraphAfterANestedTableTakesTheSeparatorsPlace()
     {
         using var document = Document.Create();
         var cell = OuterCell(document);
         cell.AddTable(_ => _.Row("inner"));
         cell.Paragraph("after");
 
-        Assert.That(Blocks(document), Is.EqualTo(["table", "after"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "after"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void ANestedTableAtTheEndOfTheCellKeepsItsSeparator()
+    public async Task ANestedTableAtTheEndOfTheCellKeepsItsSeparator()
     {
         using var document = Document.Create();
         var cell = OuterCell(document);
         cell.Paragraph("before");
         cell.AddTable(_ => _.Row("inner"));
 
-        Assert.That(Blocks(document), Is.EqualTo(["before", "table", "empty"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["before", "table", "empty"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void AnEmptyParagraphTheCallerAddsIsKept()
+    public async Task AnEmptyParagraphTheCallerAddsIsKept()
     {
         using var document = Document.Create();
         var cell = OuterCell(document);
@@ -62,11 +61,11 @@ public class NestedTableTests
 
         // The caller's own blank line is content. What goes is the one the library put there,
         // which is why there is one empty paragraph here and not two.
-        Assert.That(Blocks(document), Is.EqualTo(["table", "empty", "after"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "empty", "after"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void ARawTableGetsASeparatorToo()
+    public async Task ARawTableGetsASeparatorToo()
     {
         using var document = Document.Create();
         OuterCell(document)
@@ -76,23 +75,23 @@ public class NestedTableTests
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
         var view = SingleCell(read);
-        Assert.That(Blocks(view), Is.EqualTo(["table", "empty", "table", "empty"]));
-        Assert.That(view.Tables.Count(), Is.EqualTo(2));
+        await Assert.That(Blocks(view)).IsEquivalentTo(["table", "empty", "table", "empty"], CollectionOrdering.Matching);
+        await Assert.That(view.Tables.Count()).IsEqualTo(2);
     }
 
     [Test]
-    public void ARawParagraphAfterANestedTableTakesTheSeparatorsPlace()
+    public async Task ARawParagraphAfterANestedTableTakesTheSeparatorsPlace()
     {
         using var document = Document.Create();
         var cell = OuterCell(document);
         cell.AddTable(_ => _.Row("inner"));
         cell.AppendElement(new W.Paragraph(new W.Run(new W.Text("raw"))));
 
-        Assert.That(Blocks(document), Is.EqualTo(["table", "raw"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "raw"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void ASeparatorWrittenIntoIsKept()
+    public async Task ASeparatorWrittenIntoIsKept()
     {
         using var document = Document.Create();
         var cell = OuterCell(document);
@@ -103,11 +102,11 @@ public class NestedTableTests
         cell.ToOpenXml().LastChild!.AppendChild(new W.Run(new W.Text("written")));
         cell.Paragraph("after");
 
-        Assert.That(Blocks(document), Is.EqualTo(["table", "written", "after"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["table", "written", "after"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void ACursorCellHasNoEmptyParagraphAboveItsContent()
+    public async Task ACursorCellHasNoEmptyParagraphAboveItsContent()
     {
         // The cursor writes into a cell through Cell.Container after opening it, so nothing the
         // cell does on its own may put a paragraph in first.
@@ -119,7 +118,7 @@ public class NestedTableTests
             builder.Write("cell");
         }
 
-        Assert.That(Blocks(document), Is.EqualTo(["cell"]));
+        await Assert.That(Blocks(document)).IsEquivalentTo(["cell"], CollectionOrdering.Matching);
     }
 
     static Cell OuterCell(Document document) =>

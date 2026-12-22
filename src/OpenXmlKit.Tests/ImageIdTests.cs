@@ -6,11 +6,10 @@ using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 /// raw elements. Both counters used to start from zero, so the first picture added took
 /// <c>rImage1</c> and silently replaced the part already there under it.
 /// </summary>
-[TestFixture]
 public class ImageIdTests
 {
     [Test]
-    public void AnImageAlreadyUnderTheNextIdIsNotReplaced()
+    public async Task AnImageAlreadyUnderTheNextIdIsNotReplaced()
     {
         var existing = SamplePng.Create(10, 10);
         var added = SamplePng.Create(20, 20);
@@ -24,20 +23,20 @@ public class ImageIdTests
         document.Body.AddParagraph().AddImage(document, added);
 
         var bytes = DocumentAssert.IsValid(document);
-        Assert.That(ImagePartIds(bytes), Is.EqualTo(["rImage1", "rImage2"]));
+        await Assert.That(ImagePartIds(bytes)).IsEquivalentTo(["rImage1", "rImage2"], CollectionOrdering.Matching);
 
         // Each drawing still points at its own picture.
         using var read = DocumentView.Open(bytes);
         var images = read.Body.Paragraphs
             .SelectMany(_ => _.Images)
-            .Select(_ => _.GetBytes())
+            .Select(_ => _.GetBytes()!)
             .ToList();
-        Assert.That(images, Is.EqualTo([existing, added]));
-        Assert.That(DrawingIds(bytes), Is.EqualTo([1U, 2U]));
+        await Assert.That(images).IsEquivalentTo([existing, added], CollectionOrdering.Matching);
+        await Assert.That(DrawingIds(bytes)).IsEquivalentTo([1U, 2U], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void AnIdHeldByAnotherKindOfRelationshipIsSkipped()
+    public async Task AnIdHeldByAnotherKindOfRelationshipIsSkipped()
     {
         using var document = Document.Create();
         // Parts, hyperlinks and external targets share one id space on the main part.
@@ -50,11 +49,11 @@ public class ImageIdTests
         document.Body.AddParagraph().AddImage(document, SamplePng.Create(10, 10));
 
         var bytes = DocumentAssert.IsValid(document);
-        Assert.That(ImagePartIds(bytes), Is.EqualTo(["rImage3"]));
+        await Assert.That(ImagePartIds(bytes)).IsEquivalentTo(["rImage3"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void OpenForAppendAddsBesideTheImagesAlreadyThere()
+    public async Task OpenForAppendAddsBesideTheImagesAlreadyThere()
     {
         var first = SamplePng.Create(10, 10);
         var second = SamplePng.Create(20, 20);
@@ -73,19 +72,19 @@ public class ImageIdTests
         document.Body.AddParagraph().AddImage(document, third);
 
         var bytes = DocumentAssert.IsValid(document);
-        Assert.That(ImagePartIds(bytes), Is.EqualTo(["rImage1", "rImage2", "rImage3"]));
+        await Assert.That(ImagePartIds(bytes)).IsEquivalentTo(["rImage1", "rImage2", "rImage3"], CollectionOrdering.Matching);
 
         using var read = DocumentView.Open(bytes);
         var images = read.Body.Paragraphs
             .SelectMany(_ => _.Images)
-            .Select(_ => _.GetBytes())
+            .Select(_ => _.GetBytes()!)
             .ToList();
-        Assert.That(images, Is.EqualTo([first, second, third]));
-        Assert.That(DrawingIds(bytes), Is.EqualTo([1U, 2U, 3U]));
+        await Assert.That(images).IsEquivalentTo([first, second, third], CollectionOrdering.Matching);
+        await Assert.That(DrawingIds(bytes)).IsEquivalentTo([1U, 2U, 3U], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void DrawingIdsContinuePastEveryPartThatHoldsOne()
+    public async Task DrawingIdsContinuePastEveryPartThatHoldsOne()
     {
         var png = SamplePng.Create(10, 10);
 
@@ -108,7 +107,7 @@ public class ImageIdTests
         paragraph.AddImage(document, png);
 
         var bytes = DocumentAssert.IsValid(document);
-        Assert.That(DrawingIds(bytes), Is.EquivalentTo(new uint[] { 1, 4, 7, 8, 9 }));
+        await Assert.That(DrawingIds(bytes)).IsEquivalentTo(new uint[] { 1, 4, 7, 8, 9 });
     }
 
     // A picture's drawing as another library would write it: built by this one in a document of

@@ -3,7 +3,6 @@ using P = DocumentFormat.OpenXml.Presentation;
 using S = DocumentFormat.OpenXml.Spreadsheet;
 // ReSharper disable MethodHasAsyncOverload
 
-[TestFixture]
 public class OpenXmlPackageWriterTests
 {
     [Test]
@@ -26,9 +25,9 @@ public class OpenXmlPackageWriterTests
 
         stream.Position = 0;
         using var doc = WordprocessingDocument.Open(stream, false);
-        Assert.That(doc.MainDocumentPart, Is.Not.Null);
-        Assert.That(doc.MainDocumentPart!.Document, Is.Not.Null);
-        Assert.That(doc.MainDocumentPart.Document!.Body!.InnerText, Is.EqualTo("Hello!"));
+        await Assert.That(doc.MainDocumentPart).IsNotNull();
+        await Assert.That(doc.MainDocumentPart!.Document).IsNotNull();
+        await Assert.That(doc.MainDocumentPart.Document!.Body!.InnerText).IsEqualTo("Hello!");
         stream.Position = 0;
 
         await Verify(stream, extension: "docx");
@@ -50,7 +49,7 @@ public class OpenXmlPackageWriterTests
         stream.Position = 0;
 
         using var doc = WordprocessingDocument.Open(stream, false);
-        Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("Forward-only!"));
+        await Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText).IsEqualTo("Forward-only!");
         stream.Position = 0;
 
         await Verify(stream, extension: "docx");
@@ -78,7 +77,7 @@ public class OpenXmlPackageWriterTests
         stream.Position = 0;
 
         using var doc = WordprocessingDocument.Open(stream, false);
-        Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("Non-seekable!"));
+        await Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText).IsEqualTo("Non-seekable!");
         stream.Position = 0;
 
         await Verify(stream, extension: "docx");
@@ -112,7 +111,7 @@ public class OpenXmlPackageWriterTests
         stream.Position = 0;
 
         using var doc = WordprocessingDocument.Open(stream, false);
-        Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("Streamed!"));
+        await Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText).IsEqualTo("Streamed!");
         stream.Position = 0;
 
         await Verify(stream, extension: "docx");
@@ -157,7 +156,7 @@ public class OpenXmlPackageWriterTests
 
         using var doc = WordprocessingDocument.Open(stream, false);
         var rels = doc.MainDocumentPart!.GetPartsOfType<StyleDefinitionsPart>();
-        Assert.That(rels, Is.Not.Empty);
+        await Assert.That(rels).IsNotEmpty();
         stream.Position = 0;
 
         await Verify(stream, extension: "docx");
@@ -174,7 +173,7 @@ public class OpenXmlPackageWriterTests
             "application/xml",
             new Document());
 
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
             writer.WritePart(
                 new("/word/document.xml", UriKind.Relative),
                 "application/xml",
@@ -188,10 +187,10 @@ public class OpenXmlPackageWriterTests
         var writer = new OpenXmlPackageWriter(stream, leaveOpen: true);
         writer.Finish();
 
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
             writer.AddRelationship(new("/foo.xml", UriKind.Relative), "type"));
 
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
             writer.CreatePart(new("/foo.xml", UriKind.Relative), "type"));
     }
 
@@ -222,7 +221,7 @@ public class OpenXmlPackageWriterTests
             new("/word/styles.xml", UriKind.Relative),
             "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml");
 
-        Assert.Throws<ObjectDisposedException>(() => _ = entry1.Stream);
+        Assert.ThrowsExactly<ObjectDisposedException>(() => _ = entry1.Stream);
 
         entry2.Dispose();
     }
@@ -265,7 +264,7 @@ public class OpenXmlPackageWriterTests
         stream.Position = 0;
 
         using var doc = SpreadsheetDocument.Open(stream, false);
-        Assert.That(doc.WorkbookPart!.Workbook!.Sheets!, Is.Not.Empty);
+        await Assert.That(doc.WorkbookPart!.Workbook!.Sheets!).IsNotEmpty();
         stream.Position = 0;
 
         await Verify(stream, extension: "xlsx");
@@ -287,7 +286,7 @@ public class OpenXmlPackageWriterTests
         stream.Position = 0;
 
         using var doc = PresentationDocument.Open(stream, false);
-        Assert.That(doc.PresentationPart!.Presentation, Is.Not.Null);
+        await Assert.That(doc.PresentationPart!.Presentation).IsNotNull();
         stream.Position = 0;
 
         await Verify(stream, extension: "pptx");
@@ -326,7 +325,7 @@ public class OpenXmlPackageWriterTests
         stream.Position = 0;
 
         using var doc = WordprocessingDocument.Open(stream, false);
-        Assert.That(doc.MainDocumentPart!.HyperlinkRelationships, Is.Not.Empty);
+        await Assert.That(doc.MainDocumentPart!.HyperlinkRelationships).IsNotEmpty();
         stream.Position = 0;
 
         await Verify(stream, extension: "docx");
@@ -346,12 +345,12 @@ public class OpenXmlPackageWriterTests
         stream.Position = 0;
         await using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
         var relsEntry = archive.GetEntry("_rels/root.xml.rels");
-        Assert.That(relsEntry, Is.Not.Null);
+        await Assert.That(relsEntry).IsNotNull();
 
         await using var relsStream = relsEntry!.Open();
         using var reader = new StreamReader(relsStream);
         var xml = await reader.ReadToEndAsync();
-        Assert.That(xml, Does.Contain("Target=\"other.xml\""));
+        await Assert.That(xml).Contains("Target=\"other.xml\"");
     }
 
     [Test]
@@ -382,11 +381,11 @@ public class OpenXmlPackageWriterTests
         await using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
 
         var entryNames = archive.Entries.Select(_ => _.FullName).ToList();
-        Assert.That(entryNames, Does.Contain("[Content_Types].xml"));
-        Assert.That(entryNames, Does.Contain("_rels/.rels"));
-        Assert.That(entryNames, Does.Contain("word/_rels/document.xml.rels"));
-        Assert.That(entryNames, Does.Contain("word/document.xml"));
-        Assert.That(entryNames, Does.Contain("word/styles.xml"));
+        await Assert.That(entryNames).Contains("[Content_Types].xml");
+        await Assert.That(entryNames).Contains("_rels/.rels");
+        await Assert.That(entryNames).Contains("word/_rels/document.xml.rels");
+        await Assert.That(entryNames).Contains("word/document.xml");
+        await Assert.That(entryNames).Contains("word/styles.xml");
 
         foreach (var entry in archive.Entries)
         {
@@ -394,9 +393,9 @@ public class OpenXmlPackageWriterTests
             var prefix = new byte[3];
             var read = await entryStream.ReadAtLeastAsync(prefix, prefix.Length, throwOnEndOfStream: false);
 
-            Assert.That(read, Is.EqualTo(prefix.Length));
-            Assert.That(prefix.SequenceEqual(Encoding.UTF8.Preamble.ToArray()), Is.False, $"'{entry.FullName}' must not start with a UTF-8 byte-order mark");
-            Assert.That(prefix[0], Is.EqualTo((byte)'<'));
+            await Assert.That(read).IsEqualTo(prefix.Length);
+            await Assert.That(prefix.SequenceEqual(Encoding.UTF8.Preamble.ToArray())).IsFalse().Because($"'{entry.FullName}' must not start with a UTF-8 byte-order mark");
+            await Assert.That(prefix[0]).IsEqualTo((byte)'<');
         }
     }
 
@@ -406,18 +405,18 @@ public class OpenXmlPackageWriterTests
         var optimal = await WriteRepetitiveDocument(CompressionLevel.Optimal);
         var stored = await WriteRepetitiveDocument(CompressionLevel.NoCompression);
 
-        Assert.That(stored.Length, Is.GreaterThan(optimal.Length));
+        await Assert.That(stored.Length).IsGreaterThan(optimal.Length);
 
         using var stream = new MemoryStream(stored);
         await using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
         foreach (var entry in archive.Entries)
         {
-            Assert.That(entry.CompressedLength, Is.EqualTo(entry.Length), $"'{entry.FullName}' should be stored uncompressed");
+            await Assert.That(entry.CompressedLength).IsEqualTo(entry.Length).Because($"'{entry.FullName}' should be stored uncompressed");
         }
 
         stream.Position = 0;
         using var document = WordprocessingDocument.Open(stream, false);
-        Assert.That(document.MainDocumentPart!.Document!.Body!.ChildElements.Count, Is.EqualTo(200));
+        await Assert.That(document.MainDocumentPart!.Document!.Body!.ChildElements.Count).IsEqualTo(200);
     }
 
     static async Task<byte[]> WriteRepetitiveDocument(CompressionLevel compressionLevel)
@@ -444,7 +443,7 @@ public class OpenXmlPackageWriterTests
         using var stream = new MemoryStream();
         await using var writer = new OpenXmlPackageWriter(stream);
         var id = writer.AddRelationship(new("/foo.xml", UriKind.Relative), "type");
-        Assert.That(id, Does.StartWith("rId"));
+        await Assert.That(id).StartsWith("rId");
     }
 
     [Test]
@@ -454,7 +453,7 @@ public class OpenXmlPackageWriterTests
         await using var writer = new OpenXmlPackageWriter(stream);
         using var entry = writer.CreatePart(new("/foo.xml", UriKind.Relative), "text/xml");
         var id = entry.AddRelationship(new("bar.xml", UriKind.Relative), "type");
-        Assert.That(id, Does.StartWith("rId"));
+        await Assert.That(id).StartsWith("rId");
     }
 
     [Test]
@@ -464,7 +463,7 @@ public class OpenXmlPackageWriterTests
         using var writer = new OpenXmlPackageWriter(stream);
         var entry = writer.CreatePart(new("/foo.xml", UriKind.Relative), "text/xml");
         entry.Dispose();
-        Assert.Throws<ObjectDisposedException>(() =>
+        Assert.ThrowsExactly<ObjectDisposedException>(() =>
             entry.AddRelationship(new("bar.xml", UriKind.Relative), "type"));
     }
 
@@ -479,21 +478,21 @@ public class OpenXmlPackageWriterTests
     }
 
     [Test]
-    public void PartRelationship_Properties()
+    public async Task PartRelationship_Properties()
     {
         var uri = new Uri("foo.xml", UriKind.Relative);
         var rel = new PartRelationship(uri, "type", "rId1", TargetMode.External);
-        Assert.That(rel.TargetUri, Is.EqualTo(uri));
-        Assert.That(rel.RelationshipType, Is.EqualTo("type"));
-        Assert.That(rel.TargetMode, Is.EqualTo(TargetMode.External));
-        Assert.That(rel.Id, Is.EqualTo("rId1"));
+        await Assert.That(rel.TargetUri).IsEqualTo(uri);
+        await Assert.That(rel.RelationshipType).IsEqualTo("type");
+        await Assert.That(rel.TargetMode).IsEqualTo(TargetMode.External);
+        await Assert.That(rel.Id).IsEqualTo("rId1");
     }
 
     [Test]
-    public void PartRelationship_DefaultTargetMode()
+    public async Task PartRelationship_DefaultTargetMode()
     {
         var rel = new PartRelationship(new("foo.xml", UriKind.Relative), "type", "rId1");
-        Assert.That(rel.TargetMode, Is.EqualTo(TargetMode.Internal));
+        await Assert.That(rel.TargetMode).IsEqualTo(TargetMode.Internal);
     }
 
     [Test]
@@ -519,19 +518,19 @@ public class OpenXmlPackageWriterTests
         // central directory) via WriteAsync — that's the whole point of the
         // async surface. ZipArchive may also trigger some intermediate sync
         // flushes via Flush() calls, so we don't assert SyncWriteCalls == 0.
-        using (Assert.EnterMultipleScope())
+        using (Assert.Multiple())
         {
-            Assert.That(tracker.AsyncWriteCalls, Is.GreaterThanOrEqualTo(1), "DisposeAsync should flush via WriteAsync at least once");
-            Assert.That(tracker.TotalBytesWritten, Is.GreaterThan(0));
+            await Assert.That(tracker.AsyncWriteCalls).IsGreaterThanOrEqualTo(1).Because("DisposeAsync should flush via WriteAsync at least once");
+            await Assert.That(tracker.TotalBytesWritten).IsGreaterThan(0);
         }
 
         stream.Position = 0;
         using var doc = WordprocessingDocument.Open(stream, false);
-        Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("Async!"));
+        await Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText).IsEqualTo("Async!");
     }
 
     [Test]
-    public void Dispose_FlushesFinalBufferSynchronously()
+    public async Task Dispose_FlushesFinalBufferSynchronously()
     {
         using var stream = new MemoryStream();
         var tracker = new SyncAsyncTrackingStream(stream);
@@ -550,10 +549,10 @@ public class OpenXmlPackageWriterTests
         }
 
         // Sync disposal routes the final flush through sync Write.
-        using (Assert.EnterMultipleScope())
+        using (Assert.Multiple())
         {
-            Assert.That(tracker.SyncWriteCalls, Is.GreaterThanOrEqualTo(1), "Sync Dispose should flush via Write");
-            Assert.That(tracker.AsyncWriteCalls, Is.Zero, "Sync Dispose should not touch the async path");
+            await Assert.That(tracker.SyncWriteCalls).IsGreaterThanOrEqualTo(1).Because("Sync Dispose should flush via Write");
+            await Assert.That(tracker.AsyncWriteCalls).IsZero().Because("Sync Dispose should not touch the async path");
         }
     }
 
@@ -578,7 +577,7 @@ public class OpenXmlPackageWriterTests
         // With no buffer, ZipArchive's writes land on the target immediately
         // during WritePart — they're not deferred to DisposeAsync. This is
         // the distinguishing property of bufferSize: 0.
-        Assert.That(tracker.TotalBytesWritten, Is.GreaterThan(0), "Writes should reach the target during WritePart, not deferred");
+        await Assert.That(tracker.TotalBytesWritten).IsGreaterThan(0).Because("Writes should reach the target during WritePart, not deferred");
     }
 
     [Test]
@@ -601,7 +600,7 @@ public class OpenXmlPackageWriterTests
 
         stream.Position = 0;
         using var doc = WordprocessingDocument.Open(stream, false);
-        Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("Unbuffered!"));
+        await Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText).IsEqualTo("Unbuffered!");
     }
 
     [Test]
@@ -626,15 +625,15 @@ public class OpenXmlPackageWriterTests
                 new Document(new Body(new Paragraph(new Run(new Text("Spilled!"))))));
         }
 
-        using (Assert.EnterMultipleScope())
+        using (Assert.Multiple())
         {
-            Assert.That(tracker.SyncWriteCalls, Is.GreaterThan(0), "Small buffer should spill sync while writing");
-            Assert.That(tracker.AsyncWriteCalls, Is.GreaterThanOrEqualTo(1), "Final flush during DisposeAsync should still be async");
+            await Assert.That(tracker.SyncWriteCalls).IsGreaterThan(0).Because("Small buffer should spill sync while writing");
+            await Assert.That(tracker.AsyncWriteCalls).IsGreaterThanOrEqualTo(1).Because("Final flush during DisposeAsync should still be async");
         }
 
         stream.Position = 0;
         using var doc = WordprocessingDocument.Open(stream, false);
-        Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("Spilled!"));
+        await Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText).IsEqualTo("Spilled!");
     }
 
     [Test]
@@ -658,7 +657,7 @@ public class OpenXmlPackageWriterTests
         await writer.FlushAsync();
         var asyncAfter = tracker.AsyncWriteCalls;
 
-        Assert.That(asyncAfter, Is.GreaterThan(asyncBefore), "FlushAsync should push at least one async write to the target");
+        await Assert.That(asyncAfter).IsGreaterThan(asyncBefore).Because("FlushAsync should push at least one async write to the target");
     }
 
     [Test]
@@ -675,10 +674,10 @@ public class OpenXmlPackageWriterTests
 
         await writer.FlushAsync();
 
-        using (Assert.EnterMultipleScope())
+        using (Assert.Multiple())
         {
-            Assert.That(tracker.SyncWriteCalls, Is.EqualTo(beforeSync));
-            Assert.That(tracker.AsyncWriteCalls, Is.EqualTo(beforeAsync));
+            await Assert.That(tracker.SyncWriteCalls).IsEqualTo(beforeSync);
+            await Assert.That(tracker.AsyncWriteCalls).IsEqualTo(beforeAsync);
         }
     }
 
@@ -702,7 +701,7 @@ public class OpenXmlPackageWriterTests
         var beforeAsync = tracker.AsyncWriteCalls;
         await writer.FlushAsync();
 
-        Assert.That(tracker.AsyncWriteCalls, Is.EqualTo(beforeAsync), "FlushAsync with bufferSize: 0 must be a no-op — nothing to flush");
+        await Assert.That(tracker.AsyncWriteCalls).IsEqualTo(beforeAsync).Because("FlushAsync with bufferSize: 0 must be a no-op — nothing to flush");
     }
 
     [Test]
@@ -738,8 +737,8 @@ public class OpenXmlPackageWriterTests
 
         stream.Position = 0;
         using var doc = WordprocessingDocument.Open(stream, false);
-        Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("Flushed between!"));
-        Assert.That(doc.MainDocumentPart.GetPartsOfType<StyleDefinitionsPart>(), Is.Not.Empty);
+        await Assert.That(doc.MainDocumentPart!.Document!.Body!.InnerText).IsEqualTo("Flushed between!");
+        await Assert.That(doc.MainDocumentPart.GetPartsOfType<StyleDefinitionsPart>()).IsNotEmpty();
     }
 
     [Test]
@@ -762,7 +761,7 @@ public class OpenXmlPackageWriterTests
         }
 
         // Must still be writable after async dispose.
-        Assert.DoesNotThrow(() => stream.WriteByte(0));
+        await Assert.That(() => stream.WriteByte(0)).ThrowsNothing();
     }
 
     [Test]
@@ -786,7 +785,7 @@ public class OpenXmlPackageWriterTests
         stream.Position = 0;
 
         using var doc = WordprocessingDocument.Open(stream, false);
-        Assert.That(doc.MainDocumentPart, Is.Not.Null);
+        await Assert.That(doc.MainDocumentPart).IsNotNull();
 
         stream.Position = 0;
 

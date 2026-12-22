@@ -8,11 +8,10 @@
 /// and a table's <c>tblPr</c> and <c>tblGrid</c> were silently missing, and the last of those made
 /// the document one the validator rejects.
 /// </remarks>
-[TestFixture]
 public class HeaderFooterTests
 {
     [Test]
-    public void HeaderContentIsFlushed()
+    public async Task HeaderContentIsFlushed()
     {
         using var document = Document.Create();
         document.Styles.EnsureBuiltIn(BuiltInStyle.Header);
@@ -21,11 +20,11 @@ public class HeaderFooterTests
 
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
-        AssertLanded(read.Sections.Single().Headers.Single().Value, "Header");
+        await AssertLanded(read.Sections.Single().Headers.Single().Value, "Header");
     }
 
     [Test]
-    public void FooterContentIsFlushed()
+    public async Task FooterContentIsFlushed()
     {
         using var document = Document.Create();
         document.Styles.EnsureBuiltIn(BuiltInStyle.Footer);
@@ -34,11 +33,11 @@ public class HeaderFooterTests
 
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
-        AssertLanded(read.Sections.Single().Footers.Single().Value, "Footer");
+        await AssertLanded(read.Sections.Single().Footers.Single().Value, "Footer");
     }
 
     [Test]
-    public void FormattingSetAfterTheContentIsAddedLands()
+    public async Task FormattingSetAfterTheContentIsAddedLands()
     {
         using var document = Document.Create();
         document.Styles.EnsureBuiltIn(BuiltInStyle.Header);
@@ -62,15 +61,15 @@ public class HeaderFooterTests
         using var read = DocumentAssert.Read(document);
         var sectionView = read.Sections.Single();
         var headerView = sectionView.Headers.Single().Value;
-        Assert.That(headerView.Paragraphs.First().StyleId, Is.EqualTo("Header"));
-        Assert.That(headerView.Tables.Single().Format.Width, Is.EqualTo(Width.Percent(100)));
-        Assert.That(
-            sectionView.Footers.Single().Value.Paragraphs.Single().Format.Alignment,
-            Is.EqualTo(ParagraphAlignment.Right));
+        await Assert.That(headerView.Paragraphs.First().StyleId).IsEqualTo("Header");
+        await Assert.That(headerView.Tables.Single().Format.Width).IsEqualTo(Width.Percent(100));
+        await Assert.That(
+            sectionView.Footers.Single().Value.Paragraphs.Single().Format.Alignment)
+            .IsEqualTo(ParagraphAlignment.Right);
     }
 
     [Test]
-    public void EditsAfterAFlushStillLandWithoutDuplicating()
+    public async Task EditsAfterAFlushStillLandWithoutDuplicating()
     {
         using var document = Document.Create();
         var header = document.Body.Section.AddHeader();
@@ -86,19 +85,19 @@ public class HeaderFooterTests
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
         var headerView = read.Sections.Single().Headers.Single().Value;
-        Assert.That(headerView.Paragraphs.First().Format.Alignment, Is.EqualTo(ParagraphAlignment.Center));
-        Assert.That(headerView.Tables.Single().Format.Width, Is.EqualTo(Width.Percent(100)));
+        await Assert.That(headerView.Paragraphs.First().Format.Alignment).IsEqualTo(ParagraphAlignment.Center);
+        await Assert.That(headerView.Tables.Single().Format.Width).IsEqualTo(Width.Percent(100));
 
         // A flush rebuilds the properties rather than adding to them, so two leave one of each.
         var element = headerView.ToOpenXml();
-        Assert.That(element.Elements<W.Paragraph>().First().Elements<W.ParagraphProperties>().Count(), Is.EqualTo(1));
+        await Assert.That(element.Elements<W.Paragraph>().First().Elements<W.ParagraphProperties>().Count()).IsEqualTo(1);
         var tableElement = element.Elements<W.Table>().Single();
-        Assert.That(tableElement.Elements<W.TableProperties>().Count(), Is.EqualTo(1));
-        Assert.That(tableElement.Elements<W.TableGrid>().Count(), Is.EqualTo(1));
+        await Assert.That(tableElement.Elements<W.TableProperties>().Count()).IsEqualTo(1);
+        await Assert.That(tableElement.Elements<W.TableGrid>().Count()).IsEqualTo(1);
     }
 
     [Test]
-    public void AHeaderOnASectionLaterClosedIsStillFlushed()
+    public async Task AHeaderOnASectionLaterClosedIsStillFlushed()
     {
         using var document = Document.Create();
         var paragraph = document.Body.Section.AddHeader().AddParagraph("OFFICIAL");
@@ -113,11 +112,11 @@ public class HeaderFooterTests
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
         var header = read.Sections.First().Headers.Single().Value;
-        Assert.That(header.Paragraphs.Single().Format.Alignment, Is.EqualTo(ParagraphAlignment.Center));
+        await Assert.That(header.Paragraphs.Single().Format.Alignment).IsEqualTo(ParagraphAlignment.Center);
     }
 
     [Test]
-    public void ATableTheCursorWritesIntoAHeaderIsFlushed()
+    public async Task ATableTheCursorWritesIntoAHeaderIsFlushed()
     {
         using var document = Document.Create();
         var builder = document.Builder;
@@ -135,12 +134,12 @@ public class HeaderFooterTests
         DocumentAssert.IsValid(document);
         using var read = DocumentAssert.Read(document);
         var table = read.Sections.Single().Headers.Single().Value.Tables.Single();
-        Assert.That(table.Text, Does.Contain("cell"));
-        Assert.That(table.ToOpenXml().GetFirstChild<W.TableGrid>(), Is.Not.Null);
+        await Assert.That(table.Text).Contains("cell");
+        await Assert.That(table.ToOpenXml().GetFirstChild<W.TableGrid>()).IsNotNull();
     }
 
     [Test]
-    public void ToOpenXmlAppliesPendingFormatting()
+    public async Task ToOpenXmlAppliesPendingFormatting()
     {
         using var document = Document.Create();
         var header = document.Body.Section.AddHeader();
@@ -148,11 +147,11 @@ public class HeaderFooterTests
 
         var element = header.ToOpenXml();
 
-        Assert.That(element.Descendants<W.ParagraphStyleId>().Single().Val?.Value, Is.EqualTo("Header"));
+        await Assert.That(element.Descendants<W.ParagraphStyleId>().Single().Val?.Value).IsEqualTo("Header");
     }
 
     [Test]
-    public void ReplacingAHeaderOrFooterRemovesThePartItReplaced()
+    public async Task ReplacingAHeaderOrFooterRemovesThePartItReplaced()
     {
         using var document = Document.Create();
         var section = document.Body.Section;
@@ -167,17 +166,17 @@ public class HeaderFooterTests
         replaced.AddParagraph("late").Alignment(ParagraphAlignment.Center);
 
         var bytes = DocumentAssert.IsValid(document);
-        Assert.That(PartCount<HeaderPart>(bytes), Is.EqualTo(1));
-        Assert.That(PartCount<FooterPart>(bytes), Is.EqualTo(1));
+        await Assert.That(PartCount<HeaderPart>(bytes)).IsEqualTo(1);
+        await Assert.That(PartCount<FooterPart>(bytes)).IsEqualTo(1);
 
         using var read = DocumentView.Open(bytes);
         var sectionView = read.Sections.Single();
-        Assert.That(sectionView.Headers.Single().Value.Text, Is.EqualTo("second header"));
-        Assert.That(sectionView.Footers.Single().Value.Text, Is.EqualTo("second footer"));
+        await Assert.That(sectionView.Headers.Single().Value.Text).IsEqualTo("second header");
+        await Assert.That(sectionView.Footers.Single().Value.Text).IsEqualTo("second footer");
     }
 
     [Test]
-    public void ReplacingOneKindLeavesTheOthers()
+    public async Task ReplacingOneKindLeavesTheOthers()
     {
         using var document = Document.Create();
         var section = document.Body.Section;
@@ -187,16 +186,16 @@ public class HeaderFooterTests
         document.Body.Paragraph("Body.");
 
         var bytes = DocumentAssert.IsValid(document);
-        Assert.That(PartCount<HeaderPart>(bytes), Is.EqualTo(2));
+        await Assert.That(PartCount<HeaderPart>(bytes)).IsEqualTo(2);
 
         using var read = DocumentView.Open(bytes);
         var headers = read.Sections.Single().Headers.ToDictionary(_ => _.Key, _ => _.Value.Text);
-        Assert.That(headers[HeaderFooterKind.Default], Is.EqualTo("every page"));
-        Assert.That(headers[HeaderFooterKind.First], Is.EqualTo("cover"));
+        await Assert.That(headers[HeaderFooterKind.Default]).IsEqualTo("every page");
+        await Assert.That(headers[HeaderFooterKind.First]).IsEqualTo("cover");
     }
 
     [Test]
-    public void AHeaderAnEarlierSectionStillUsesIsKept()
+    public async Task AHeaderAnEarlierSectionStillUsesIsKept()
     {
         using var document = Document.Create();
         document.Body.Section.AddHeader().Paragraph("shared");
@@ -208,16 +207,16 @@ public class HeaderFooterTests
         document.Body.Paragraph("Second section.");
 
         var bytes = DocumentAssert.IsValid(document);
-        Assert.That(PartCount<HeaderPart>(bytes), Is.EqualTo(2));
+        await Assert.That(PartCount<HeaderPart>(bytes)).IsEqualTo(2);
 
         using var read = DocumentView.Open(bytes);
         var sections = read.Sections.ToList();
-        Assert.That(sections[0].Headers.Single().Value.Text, Is.EqualTo("shared"));
-        Assert.That(sections[1].Headers.Single().Value.Text, Is.EqualTo("second"));
+        await Assert.That(sections[0].Headers.Single().Value.Text).IsEqualTo("shared");
+        await Assert.That(sections[1].Headers.Single().Value.Text).IsEqualTo("second");
     }
 
     [Test]
-    public void APartAnotherKindStillPointsAtIsKept()
+    public async Task APartAnotherKindStillPointsAtIsKept()
     {
         using var document = Document.Create();
         var section = document.Body.Section;
@@ -239,16 +238,16 @@ public class HeaderFooterTests
         section.AddHeader().Paragraph("every page");
 
         var bytes = DocumentAssert.IsValid(document);
-        Assert.That(PartCount<HeaderPart>(bytes), Is.EqualTo(2));
+        await Assert.That(PartCount<HeaderPart>(bytes)).IsEqualTo(2);
 
         using var read = DocumentView.Open(bytes);
         var headers = read.Sections.Single().Headers.ToDictionary(_ => _.Key, _ => _.Value.Text);
-        Assert.That(headers[HeaderFooterKind.First], Is.EqualTo("shared"));
-        Assert.That(headers[HeaderFooterKind.Default], Is.EqualTo("every page"));
+        await Assert.That(headers[HeaderFooterKind.First]).IsEqualTo("shared");
+        await Assert.That(headers[HeaderFooterKind.Default]).IsEqualTo("every page");
     }
 
     [Test]
-    public void ReplacingATemplatesHeaderRemovesItsPart()
+    public async Task ReplacingATemplatesHeaderRemovesItsPart()
     {
         byte[] template;
         using (var source = Document.Create())
@@ -262,10 +261,10 @@ public class HeaderFooterTests
         document.Body.Section.AddHeader().Paragraph("replacement");
 
         var bytes = DocumentAssert.IsValid(document);
-        Assert.That(PartCount<HeaderPart>(bytes), Is.EqualTo(1));
+        await Assert.That(PartCount<HeaderPart>(bytes)).IsEqualTo(1);
 
         using var read = DocumentView.Open(bytes);
-        Assert.That(read.Sections.Single().Headers.Single().Value.Text, Is.EqualTo("replacement"));
+        await Assert.That(read.Sections.Single().Headers.Single().Value.Text).IsEqualTo("replacement");
     }
 
     static int PartCount<T>(byte[] bytes)
@@ -282,18 +281,18 @@ public class HeaderFooterTests
             .AddParagraph(_ => _.Alignment(ParagraphAlignment.Center).Append("Centred"))
             .AddTable(_ => _.Row("cell"));
 
-    static void AssertLanded(BlockContainerView container, string styleId)
+    static async Task AssertLanded(BlockContainerView container, string styleId)
     {
         var paragraphs = container.Paragraphs.ToList();
-        Assert.That(paragraphs[0].StyleId, Is.EqualTo(styleId));
-        Assert.That(paragraphs[1].Format.Alignment, Is.EqualTo(ParagraphAlignment.Center));
+        await Assert.That(paragraphs[0].StyleId).IsEqualTo(styleId);
+        await Assert.That(paragraphs[1].Format.Alignment).IsEqualTo(ParagraphAlignment.Center);
 
         // tblPr is required by CT_Tbl and tblGrid carries the column widths; both are written by
         // the table's flush and nowhere else.
         var table = container.Tables.Single();
-        Assert.That(table.Text, Does.Contain("cell"));
+        await Assert.That(table.Text).Contains("cell");
         var element = table.ToOpenXml();
-        Assert.That(element.GetFirstChild<W.TableProperties>(), Is.Not.Null);
-        Assert.That(element.GetFirstChild<W.TableGrid>(), Is.Not.Null);
+        await Assert.That(element.GetFirstChild<W.TableProperties>()).IsNotNull();
+        await Assert.That(element.GetFirstChild<W.TableGrid>()).IsNotNull();
     }
 }

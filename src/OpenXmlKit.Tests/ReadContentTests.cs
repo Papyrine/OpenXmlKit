@@ -7,11 +7,10 @@
 /// side could reach. Each test here writes with one API and asserts with the other, so a gap
 /// between them fails rather than going unnoticed.
 /// </remarks>
-[TestFixture]
 public class ReadContentTests
 {
     [Test]
-    public void LinksAreReadable()
+    public async Task LinksAreReadable()
     {
         using var document = Document.Create();
         document.Body.AddParagraph().AddLink(document, "https://example.org/report", "the report");
@@ -21,18 +20,18 @@ public class ReadContentTests
         var paragraphs = read.Body.Paragraphs.ToList();
 
         var external = paragraphs[0].Hyperlinks.Single();
-        Assert.That(external.Url, Is.EqualTo("https://example.org/report"));
-        Assert.That(external.Text, Is.EqualTo("the report"));
-        Assert.That(external.Anchor, Is.Null);
+        await Assert.That(external.Url).IsEqualTo("https://example.org/report");
+        await Assert.That(external.Text).IsEqualTo("the report");
+        await Assert.That(external.Anchor).IsNull();
 
         var internalLink = paragraphs[1].Hyperlinks.Single();
-        Assert.That(internalLink.Anchor, Is.EqualTo("Summary"));
-        Assert.That(internalLink.Url, Is.Null);
-        Assert.That(internalLink.Text, Is.EqualTo("see the summary"));
+        await Assert.That(internalLink.Anchor).IsEqualTo("Summary");
+        await Assert.That(internalLink.Url).IsNull();
+        await Assert.That(internalLink.Text).IsEqualTo("see the summary");
     }
 
     [Test]
-    public void PicturesAreReadable()
+    public async Task PicturesAreReadable()
     {
         var png = SamplePng.Create(40, 20);
 
@@ -43,28 +42,28 @@ public class ReadContentTests
         using var read = DocumentAssert.Read(document);
         var image = read.Body.Paragraphs.Single().Images.Single();
 
-        Assert.That(image.Description, Is.EqualTo("A chart"));
-        Assert.That(image.IsFloating, Is.False);
-        Assert.That(image.Width.TotalInches, Is.EqualTo(2).Within(0.001));
+        await Assert.That(image.Description).IsEqualTo("A chart");
+        await Assert.That(image.IsFloating).IsFalse();
+        await Assert.That(image.Width.TotalInches).IsEqualTo(2).Within(0.001);
         // Height was not given, so it followed the image's own 2:1 aspect ratio.
-        Assert.That(image.Height.TotalInches, Is.EqualTo(1).Within(0.001));
-        Assert.That(image.ContentType, Does.Contain("png"));
-        Assert.That(image.GetBytes(), Is.EqualTo(png));
+        await Assert.That(image.Height.TotalInches).IsEqualTo(1).Within(0.001);
+        await Assert.That(image.ContentType).Contains("png");
+        await Assert.That(image.GetBytes()).IsEquivalentTo(png, CollectionOrdering.Matching);
     }
 
     [Test]
-    public void AFloatedPictureSaysSo()
+    public async Task AFloatedPictureSaysSo()
     {
         using var document = Document.Create();
         document.Body.AddParagraph()
             .AddImage(document, SamplePng.Create(10, 10), wrap: ImageWrap.Right);
 
         using var read = DocumentAssert.Read(document);
-        Assert.That(read.Body.Paragraphs.Single().Images.Single().IsFloating, Is.True);
+        await Assert.That(read.Body.Paragraphs.Single().Images.Single().IsFloating).IsTrue();
     }
 
     [Test]
-    public void FieldsAreReadableWithTheirCachedValue()
+    public async Task FieldsAreReadableWithTheirCachedValue()
     {
         using var document = Document.Create();
         document.Body.AddParagraph().AddPageNumber();
@@ -73,15 +72,15 @@ public class ReadContentTests
         using var read = DocumentAssert.Read(document);
         var paragraphs = read.Body.Paragraphs.ToList();
 
-        Assert.That(paragraphs[0].Fields.Single().Code, Is.EqualTo("PAGE"));
+        await Assert.That(paragraphs[0].Fields.Single().Code).IsEqualTo("PAGE");
 
         var reference = paragraphs[1].Fields.Single();
-        Assert.That(reference.Code, Is.EqualTo(@"PAGEREF Summary \h"));
-        Assert.That(reference.Value, Is.EqualTo("12"));
+        await Assert.That(reference.Code).IsEqualTo(@"PAGEREF Summary \h");
+        await Assert.That(reference.Value).IsEqualTo("12");
     }
 
     [Test]
-    public void FootnotesAreReadable()
+    public async Task FootnotesAreReadable()
     {
         using var document = Document.Create();
         document.Body.AddParagraph("Revenue rose.")
@@ -90,17 +89,17 @@ public class ReadContentTests
         using var read = DocumentAssert.Read(document);
         var footnote = read.Footnotes.Single();
 
-        Assert.That(footnote.Text, Does.Contain("Against the revised schedule."));
+        await Assert.That(footnote.Text).Contains("Against the revised schedule.");
 
         // The separator and continuation-separator notes Word requires are machinery, not content.
-        Assert.That(read.Footnotes.Count(), Is.EqualTo(1));
+        await Assert.That(read.Footnotes.Count()).IsEqualTo(1);
 
         var reference = read.Body.Paragraphs.Single().FootnoteReferences.Single();
-        Assert.That(reference, Is.EqualTo(footnote.Id));
+        await Assert.That(reference).IsEqualTo(footnote.Id);
     }
 
     [Test]
-    public void AListResolvesToTheMarkerItDraws()
+    public async Task AListResolvesToTheMarkerItDraws()
     {
         using var document = Document.Create();
         var numbered = document.Numbering.AddNumbered();
@@ -113,13 +112,13 @@ public class ReadContentTests
         // Reading the membership alone says only "list n, level 0" — which is not enough to know
         // whether that renders as "1." or as a bullet.
         var level = read.Numbering.LevelFor(membership)!;
-        Assert.That(level.Format, Is.EqualTo(NumberFormat.Decimal));
-        Assert.That(level.Text, Is.EqualTo("%1."));
-        Assert.That(level.StartAt, Is.EqualTo(1));
+        await Assert.That(level.Format).IsEqualTo(NumberFormat.Decimal);
+        await Assert.That(level.Text).IsEqualTo("%1.");
+        await Assert.That(level.StartAt).IsEqualTo(1);
     }
 
     [Test]
-    public void ABulletResolvesToItsGlyphAndFont()
+    public async Task ABulletResolvesToItsGlyphAndFont()
     {
         using var document = Document.Create();
         var bullets = document.Numbering.AddBullet();
@@ -129,14 +128,14 @@ public class ReadContentTests
         using var read = DocumentAssert.Read(document);
         var level = read.Numbering.LevelFor(read.Body.Paragraphs.Single().List!.Value)!;
 
-        Assert.That(level.Format, Is.EqualTo(NumberFormat.Bullet));
+        await Assert.That(level.Format).IsEqualTo(NumberFormat.Bullet);
         // The glyph comes from the font named on the level rather than from the paragraph's own.
-        Assert.That(level.Font.Name, Is.EqualTo("Symbol"));
-        Assert.That(level.Hanging.TotalInches, Is.EqualTo(0.25).Within(0.001));
+        await Assert.That(level.Font.Name).IsEqualTo("Symbol");
+        await Assert.That(level.Hanging.TotalInches).IsEqualTo(0.25).Within(0.001);
     }
 
     [Test]
-    public void EveryBlockContainerIsReachable()
+    public async Task EveryBlockContainerIsReachable()
     {
         using var document = Document.Create();
         document.Body.AddParagraph("body text")
@@ -149,14 +148,14 @@ public class ReadContentTests
         var text = read.Containers.Select(_ => _.Value.Text).ToList();
 
         // Body alone reports the letterhead and every footnote as absent.
-        Assert.That(text.Any(_ => _.Contains("body text")), Is.True);
-        Assert.That(text.Any(_ => _.Contains("header text")), Is.True);
-        Assert.That(text.Any(_ => _.Contains("footer text")), Is.True);
-        Assert.That(text.Any(_ => _.Contains("note text")), Is.True);
+        await Assert.That(text.Any(_ => _.Contains("body text"))).IsTrue();
+        await Assert.That(text.Any(_ => _.Contains("header text"))).IsTrue();
+        await Assert.That(text.Any(_ => _.Contains("footer text"))).IsTrue();
+        await Assert.That(text.Any(_ => _.Contains("note text"))).IsTrue();
     }
 
     [Test]
-    public void AStyleTableFormatIsReadable()
+    public async Task AStyleTableFormatIsReadable()
     {
         using var document = Document.Create();
         document.Styles.Add(
@@ -173,8 +172,8 @@ public class ReadContentTests
         using var read = DocumentAssert.Read(document);
         var style = read.Styles["Branded"]!.Value;
 
-        Assert.That(style.IsQuickStyle, Is.True);
-        Assert.That(style.TableFormat.Borders.Top.Style, Is.EqualTo(BorderStyle.Single));
-        Assert.That(style.TableFormat.DefaultLeftMargin!.Value.TotalPoints, Is.EqualTo(4));
+        await Assert.That(style.IsQuickStyle).IsTrue();
+        await Assert.That(style.TableFormat.Borders.Top.Style).IsEqualTo(BorderStyle.Single);
+        await Assert.That(style.TableFormat.DefaultLeftMargin!.Value.TotalPoints).IsEqualTo(4);
     }
 }

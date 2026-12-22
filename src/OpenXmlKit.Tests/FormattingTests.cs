@@ -1,11 +1,10 @@
 /// <summary>
 /// Formatting the estate needs that the first cut of the format objects did not carry.
 /// </summary>
-[TestFixture]
 public class FormattingTests
 {
     [Test]
-    public void ProofingLanguageRoundTrips()
+    public async Task ProofingLanguageRoundTrips()
     {
         using var document = Document.Create();
         var run = document.Body.AddParagraph().AddRun("colour");
@@ -14,11 +13,11 @@ public class FormattingTests
         var bytes = DocumentAssert.IsValid(document);
 
         using var read = DocumentView.Open(bytes);
-        Assert.That(read.Body.Paragraphs.Single().Runs.Single().Font.Language, Is.EqualTo("en-AU"));
+        await Assert.That(read.Body.Paragraphs.Single().Runs.Single().Font.Language).IsEqualTo("en-AU");
     }
 
     [Test]
-    public void ProofingLanguageCarriesTheScriptVariantsSeparately()
+    public async Task ProofingLanguageCarriesTheScriptVariantsSeparately()
     {
         using var document = Document.Create();
         var run = document.Body.AddParagraph().AddRun("text");
@@ -30,13 +29,13 @@ public class FormattingTests
 
         using var read = DocumentView.Open(bytes);
         var font = read.Body.Paragraphs.Single().Runs.Single().Font;
-        Assert.That(font.Language, Is.EqualTo("en-AU"));
-        Assert.That(font.LanguageEastAsia, Is.EqualTo("ja-JP"));
-        Assert.That(font.LanguageComplexScript, Is.EqualTo("ar-SA"));
+        await Assert.That(font.Language).IsEqualTo("en-AU");
+        await Assert.That(font.LanguageEastAsia).IsEqualTo("ja-JP");
+        await Assert.That(font.LanguageComplexScript).IsEqualTo("ar-SA");
     }
 
     [Test]
-    public void LanguageOnAStyleResolvesOntoARun()
+    public async Task LanguageOnAStyleResolvesOntoARun()
     {
         using var document = Document.Create();
         document.Styles.SetDefaults(font => font.Language = "en-AU");
@@ -47,11 +46,11 @@ public class FormattingTests
         using var read = DocumentView.Open(bytes);
         var paragraph = read.Body.Paragraphs.Single();
         var resolved = read.Formatting.FontFor(paragraph.Runs.Single(), paragraph);
-        Assert.That(resolved.Language, Is.EqualTo("en-AU"));
+        await Assert.That(resolved.Language).IsEqualTo("en-AU");
     }
 
     [Test]
-    public void ARaggedRowStatesTheGridItSkips()
+    public async Task ARaggedRowStatesTheGridItSkips()
     {
         using var document = Document.Create();
         document.Body.AddTable(
@@ -75,13 +74,13 @@ public class FormattingTests
         using var read = DocumentView.Open(bytes);
         var ragged = read.Body.Tables.Single().Rows.Last();
 
-        Assert.That(ragged.Cells.Count(), Is.EqualTo(1));
-        Assert.That(ragged.Format.GridBefore, Is.EqualTo(2));
-        Assert.That(ragged.Format.WidthBefore, Is.EqualTo(Width.FromPoints(144)));
+        await Assert.That(ragged.Cells.Count()).IsEqualTo(1);
+        await Assert.That(ragged.Format.GridBefore).IsEqualTo(2);
+        await Assert.That(ragged.Format.WidthBefore).IsEqualTo(Width.FromPoints(144));
     }
 
     [Test]
-    public void GridAfterRoundTrips()
+    public async Task GridAfterRoundTrips()
     {
         using var document = Document.Create();
         document.Body.AddTable(
@@ -101,12 +100,12 @@ public class FormattingTests
 
         using var read = DocumentView.Open(bytes);
         var row = read.Body.Tables.Single().Rows.Last();
-        Assert.That(row.Format.GridAfter, Is.EqualTo(1));
-        Assert.That(row.Format.WidthAfter, Is.EqualTo(Width.FromPoints(72)));
+        await Assert.That(row.Format.GridAfter).IsEqualTo(1);
+        await Assert.That(row.Format.WidthAfter).IsEqualTo(Width.FromPoints(72));
     }
 
     [Test]
-    public void ATableCarriesItsAlternativeText()
+    public async Task ATableCarriesItsAlternativeText()
     {
         using var document = Document.Create();
         document.Body.AddTable(
@@ -125,7 +124,7 @@ public class FormattingTests
 
         using var read = DocumentView.Open(bytes);
         var format = read.Body.Tables.Single().Format;
-        Assert.That(format.Caption, Is.EqualTo("Commitment details"));
-        Assert.That(format.Description, Is.EqualTo("Source, amount and date for each commitment."));
+        await Assert.That(format.Caption).IsEqualTo("Commitment details");
+        await Assert.That(format.Description).IsEqualTo("Source, amount and date for each commitment.");
     }
 }

@@ -1,6 +1,5 @@
 using DocumentFormat.OpenXml.Spreadsheet;
 
-[TestFixture]
 public class WorkbookBuilderTests
 {
     [Test]
@@ -42,11 +41,11 @@ public class WorkbookBuilderTests
         using var doc = SpreadsheetDocument.Open(stream, false);
         var sheets = doc.WorkbookPart!.Workbook!.Sheets!.Elements<Sheet>().ToList();
 
-        using (Assert.EnterMultipleScope())
+        using (Assert.Multiple())
         {
-            Assert.That(sheets, Has.Count.EqualTo(2));
-            Assert.That(sheets[0].Name!.Value, Is.EqualTo("Revenue"));
-            Assert.That(sheets[1].Name!.Value, Is.EqualTo("Expenses"));
+            await Assert.That(sheets).Count().IsEqualTo(2);
+            await Assert.That(sheets[0].Name!.Value).IsEqualTo("Revenue");
+            await Assert.That(sheets[1].Name!.Value).IsEqualTo("Expenses");
         }
 
         stream.Position = 0;
@@ -60,7 +59,7 @@ public class WorkbookBuilderTests
         var workbook = new StreamingWorkbookBuilder(stream, leaveOpen: true);
         await workbook.DisposeAsync();
 
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
             workbook.AddWorksheet("Late", new(new SheetData())));
     }
 }

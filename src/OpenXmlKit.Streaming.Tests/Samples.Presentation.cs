@@ -1,7 +1,6 @@
 using DocumentFormat.OpenXml.Presentation;
 using Drawing = DocumentFormat.OpenXml.Drawing;
 
-[TestFixture]
 public partial class Samples
 {
     [Test]

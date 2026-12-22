@@ -7,7 +7,6 @@
 /// here are the ones Word 16 reported over COM for a document that states nothing — Calibri 12pt,
 /// 8pt after, a 13.9pt multiple line — and for one that states these, which Word lays out the same.
 /// </remarks>
-[TestFixture]
 public class NewDocumentTests
 {
     public enum CreateOverload
@@ -17,31 +16,33 @@ public class NewDocumentTests
         Path
     }
 
-    [TestCase(CreateOverload.InMemory)]
-    [TestCase(CreateOverload.Stream)]
-    [TestCase(CreateOverload.Path)]
-    public void EveryCreateOverloadStatesWordsDefaults(CreateOverload overload)
+    [Test]
+    [Arguments(CreateOverload.InMemory)]
+    [Arguments(CreateOverload.Stream)]
+    [Arguments(CreateOverload.Path)]
+    public async Task EveryCreateOverloadStatesWordsDefaults(CreateOverload overload)
     {
         var bytes = Create(overload);
         DocumentAssert.IsValid(bytes);
 
         using var read = DocumentView.Open(bytes);
         var font = read.Styles.DefaultFont!;
-        Assert.That(font.Name, Is.EqualTo("Calibri"));
-        Assert.That(font.Size, Is.EqualTo(Length.FromPoints(12)));
-        Assert.That(font.SizeComplexScript, Is.EqualTo(Length.FromPoints(12)));
+        await Assert.That(font.Name).IsEqualTo("Calibri");
+        await Assert.That(font.Size).IsEqualTo(Length.FromPoints(12));
+        await Assert.That(font.SizeComplexScript).IsEqualTo(Length.FromPoints(12));
 
         var paragraph = read.Styles.DefaultParagraphFormat!;
-        Assert.That(paragraph.SpaceAfter, Is.EqualTo(Length.FromPoints(8)));
-        Assert.That(paragraph.LineSpacingRule, Is.EqualTo(LineSpacingRule.Multiple));
+        await Assert.That(paragraph.SpaceAfter).IsEqualTo(Length.FromPoints(8));
+        await Assert.That(paragraph.LineSpacingRule).IsEqualTo(LineSpacingRule.Multiple);
         // Not 1.15: Word's line is 278/240, which is the 13.9pt it reports at 12pt.
-        Assert.That(paragraph.LineSpacingMultiple, Is.EqualTo(278d / 240));
+        await Assert.That(paragraph.LineSpacingMultiple).IsEqualTo(278d / 240);
     }
 
-    [TestCase(CreateOverload.InMemory)]
-    [TestCase(CreateOverload.Stream)]
-    [TestCase(CreateOverload.Path)]
-    public void EveryCreateOverloadOpensInWord2013Mode(CreateOverload overload)
+    [Test]
+    [Arguments(CreateOverload.InMemory)]
+    [Arguments(CreateOverload.Stream)]
+    [Arguments(CreateOverload.Path)]
+    public async Task EveryCreateOverloadOpensInWord2013Mode(CreateOverload overload)
     {
         using var stream = new MemoryStream(Create(overload));
         using var package = WordprocessingDocument.Open(stream, false);
@@ -53,13 +54,13 @@ public class NewDocumentTests
             .GetFirstChild<W.Compatibility>()!
             .Elements<W.CompatibilitySetting>()
             .Single();
-        Assert.That(setting.Name!.Value, Is.EqualTo(W.CompatSettingNameValues.CompatibilityMode));
-        Assert.That(setting.Uri!.Value, Is.EqualTo("http://schemas.microsoft.com/office/word"));
-        Assert.That(setting.Val!.Value, Is.EqualTo("15"));
+        await Assert.That(setting.Name!.Value).IsEqualTo(W.CompatSettingNameValues.CompatibilityMode);
+        await Assert.That(setting.Uri!.Value).IsEqualTo("http://schemas.microsoft.com/office/word");
+        await Assert.That(setting.Val!.Value).IsEqualTo("15");
     }
 
     [Test]
-    public void EastAsianAndComplexScriptTextKeepsTheThemeFonts()
+    public async Task EastAsianAndComplexScriptTextKeepsTheThemeFonts()
     {
         using var document = Document.Create();
         var styles = DocumentAssert.PartXml(document, "styles")!;
@@ -67,12 +68,12 @@ public class NewDocumentTests
         // Word's fallback for those scripts is the theme's body fonts, not Calibri. Naming a face
         // would be a change: anything other than the theme reference moves Arabic, Hebrew and CJK
         // text to Times New Roman in Word.
-        Assert.That(styles, Does.Contain("w:eastAsiaTheme=\"minorEastAsia\""));
-        Assert.That(styles, Does.Contain("w:cstheme=\"minorBidi\""));
+        await Assert.That(styles).Contains("w:eastAsiaTheme=\"minorEastAsia\"");
+        await Assert.That(styles).Contains("w:cstheme=\"minorBidi\"");
     }
 
     [Test]
-    public void ContentInANewDocumentResolvesToTheDefaults()
+    public async Task ContentInANewDocumentResolvesToTheDefaults()
     {
         using var document = Document.Create();
         document.Body.Paragraph("text");
@@ -81,15 +82,15 @@ public class NewDocumentTests
         var paragraph = read.Body.Paragraphs.Single();
 
         var font = read.Formatting.FontFor(paragraph.Runs.Single(), paragraph);
-        Assert.That(font.Name, Is.EqualTo("Calibri"));
-        Assert.That(font.Size, Is.EqualTo(Length.FromPoints(12)));
+        await Assert.That(font.Name).IsEqualTo("Calibri");
+        await Assert.That(font.Size).IsEqualTo(Length.FromPoints(12));
 
         var format = read.Formatting.FormatFor(paragraph);
-        Assert.That(format.SpaceAfter, Is.EqualTo(Length.FromPoints(8)));
+        await Assert.That(format.SpaceAfter).IsEqualTo(Length.FromPoints(8));
     }
 
     [Test]
-    public void SetDefaultsWithOnlyASizeKeepsTheFace()
+    public async Task SetDefaultsWithOnlyASizeKeepsTheFace()
     {
         using var document = Document.Create();
         document.Styles.SetDefaults(_ => _.Size = 11);
@@ -100,21 +101,21 @@ public class NewDocumentTests
         // Replacing the half instead dropped the rFonts, and Word laid the document out in Times
         // New Roman while other viewers picked a sans face of their own.
         var font = read.Styles.DefaultFont!;
-        Assert.That(font.Size, Is.EqualTo(Length.FromPoints(11)));
-        Assert.That(font.NameAscii, Is.EqualTo("Calibri"));
-        Assert.That(font.NameHighAnsi, Is.EqualTo("Calibri"));
+        await Assert.That(font.Size).IsEqualTo(Length.FromPoints(11));
+        await Assert.That(font.NameAscii).IsEqualTo("Calibri");
+        await Assert.That(font.NameHighAnsi).IsEqualTo("Calibri");
         var fonts = DocDefaults(bytes).RunPropertiesDefault!.RunPropertiesBaseStyle!.RunFonts!;
-        Assert.That(fonts.EastAsiaTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorEastAsia));
-        Assert.That(fonts.ComplexScriptTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorBidi));
+        await Assert.That(fonts.EastAsiaTheme!.Value).IsEqualTo(W.ThemeFontValues.MinorEastAsia);
+        await Assert.That(fonts.ComplexScriptTheme!.Value).IsEqualTo(W.ThemeFontValues.MinorBidi);
 
         // The paragraph half was not given, so it is untouched.
         var paragraph = read.Styles.DefaultParagraphFormat!;
-        Assert.That(paragraph.SpaceAfter, Is.EqualTo(Length.FromPoints(8)));
-        Assert.That(paragraph.LineSpacingMultiple, Is.EqualTo(278d / 240));
+        await Assert.That(paragraph.SpaceAfter).IsEqualTo(Length.FromPoints(8));
+        await Assert.That(paragraph.LineSpacingMultiple).IsEqualTo(278d / 240);
     }
 
     [Test]
-    public void SetDefaultsWithOnlyAFaceKeepsTheSize()
+    public async Task SetDefaultsWithOnlyAFaceKeepsTheSize()
     {
         using var document = Document.Create();
         document.Styles.SetDefaults(_ => _.Name = "Arial");
@@ -124,22 +125,22 @@ public class NewDocumentTests
 
         // A font default with a face and no size is 10pt in Word.
         var font = read.Styles.DefaultFont!;
-        Assert.That(font.NameAscii, Is.EqualTo("Arial"));
-        Assert.That(font.NameHighAnsi, Is.EqualTo("Arial"));
-        Assert.That(font.Size, Is.EqualTo(Length.FromPoints(12)));
-        Assert.That(font.SizeComplexScript, Is.EqualTo(Length.FromPoints(12)));
+        await Assert.That(font.NameAscii).IsEqualTo("Arial");
+        await Assert.That(font.NameHighAnsi).IsEqualTo("Arial");
+        await Assert.That(font.Size).IsEqualTo(Length.FromPoints(12));
+        await Assert.That(font.SizeComplexScript).IsEqualTo(Length.FromPoints(12));
 
         // Naming a face is about Latin text. East Asian and complex-script text stay on the theme
         // fonts, because naming nothing for them in Word moves them to Times New Roman.
         var fonts = DocDefaults(bytes).RunPropertiesDefault!.RunPropertiesBaseStyle!.RunFonts!;
-        Assert.That(fonts.EastAsia, Is.Null);
-        Assert.That(fonts.EastAsiaTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorEastAsia));
-        Assert.That(fonts.ComplexScript, Is.Null);
-        Assert.That(fonts.ComplexScriptTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorBidi));
+        await Assert.That(fonts.EastAsia).IsNull();
+        await Assert.That(fonts.EastAsiaTheme!.Value).IsEqualTo(W.ThemeFontValues.MinorEastAsia);
+        await Assert.That(fonts.ComplexScript).IsNull();
+        await Assert.That(fonts.ComplexScriptTheme!.Value).IsEqualTo(W.ThemeFontValues.MinorBidi);
     }
 
     [Test]
-    public void SetDefaultsNamingEveryScriptReplacesTheThemeReferences()
+    public async Task SetDefaultsNamingEveryScriptReplacesTheThemeReferences()
     {
         using var document = Document.Create();
         document.Styles.SetDefaults(
@@ -155,14 +156,14 @@ public class NewDocumentTests
         // Word honours a theme reference over a name for the same script, so leaving the reference
         // in place would make the name do nothing.
         var fonts = DocDefaults(bytes).RunPropertiesDefault!.RunPropertiesBaseStyle!.RunFonts!;
-        Assert.That(fonts.EastAsia!.Value, Is.EqualTo("MS Mincho"));
-        Assert.That(fonts.EastAsiaTheme, Is.Null);
-        Assert.That(fonts.ComplexScript!.Value, Is.EqualTo("Arial"));
-        Assert.That(fonts.ComplexScriptTheme, Is.Null);
+        await Assert.That(fonts.EastAsia!.Value).IsEqualTo("MS Mincho");
+        await Assert.That(fonts.EastAsiaTheme).IsNull();
+        await Assert.That(fonts.ComplexScript!.Value).IsEqualTo("Arial");
+        await Assert.That(fonts.ComplexScriptTheme).IsNull();
     }
 
     [Test]
-    public void SetDefaultsWithOnlyTheSpaceAfterKeepsTheLine()
+    public async Task SetDefaultsWithOnlyTheSpaceAfterKeepsTheLine()
     {
         using var document = Document.Create();
         document.Styles.SetDefaults(paragraph: _ => _.SpaceAfter = 0);
@@ -172,18 +173,18 @@ public class NewDocumentTests
 
         // A paragraph default that states only the space after is single-spaced in Word.
         var paragraph = read.Styles.DefaultParagraphFormat!;
-        Assert.That(paragraph.SpaceAfter, Is.EqualTo(Length.Zero));
-        Assert.That(paragraph.LineSpacingRule, Is.EqualTo(LineSpacingRule.Multiple));
-        Assert.That(paragraph.LineSpacingMultiple, Is.EqualTo(278d / 240));
+        await Assert.That(paragraph.SpaceAfter).IsEqualTo(Length.Zero);
+        await Assert.That(paragraph.LineSpacingRule).IsEqualTo(LineSpacingRule.Multiple);
+        await Assert.That(paragraph.LineSpacingMultiple).IsEqualTo(278d / 240);
 
         // The font half was not given, so it is untouched.
         var font = read.Styles.DefaultFont!;
-        Assert.That(font.Name, Is.EqualTo("Calibri"));
-        Assert.That(font.Size, Is.EqualTo(Length.FromPoints(12)));
+        await Assert.That(font.Name).IsEqualTo("Calibri");
+        await Assert.That(font.Size).IsEqualTo(Length.FromPoints(12));
     }
 
     [Test]
-    public void SetDefaultsCanStillAskForSingleSpacing()
+    public async Task SetDefaultsCanStillAskForSingleSpacing()
     {
         using var document = Document.Create();
         document.Styles.SetDefaults(
@@ -195,13 +196,13 @@ public class NewDocumentTests
 
         using var read = DocumentView.Open(DocumentAssert.IsValid(document));
         var paragraph = read.Styles.DefaultParagraphFormat!;
-        Assert.That(paragraph.SpaceAfter, Is.EqualTo(Length.Zero));
-        Assert.That(paragraph.LineSpacingRule, Is.EqualTo(LineSpacingRule.Multiple));
-        Assert.That(paragraph.LineSpacingMultiple, Is.EqualTo(1));
+        await Assert.That(paragraph.SpaceAfter).IsEqualTo(Length.Zero);
+        await Assert.That(paragraph.LineSpacingRule).IsEqualTo(LineSpacingRule.Multiple);
+        await Assert.That(paragraph.LineSpacingMultiple).IsEqualTo(1);
     }
 
     [Test]
-    public void SetDefaultsPutsWhatItAddsWhereTheSchemaSays()
+    public async Task SetDefaultsPutsWhatItAddsWhereTheSchemaSays()
     {
         using var document = Document.Create();
         // Bold and colour go between the rFonts and the sz already there, and lang after them.
@@ -216,11 +217,11 @@ public class NewDocumentTests
         var bytes = DocumentAssert.IsValid(document);
         var children = DocDefaults(bytes).RunPropertiesDefault!.RunPropertiesBaseStyle!.ChildElements
             .Select(_ => _.LocalName);
-        Assert.That(children, Is.EqualTo(["rFonts", "b", "color", "sz", "szCs", "lang"]));
+        await Assert.That(children).IsEquivalentTo(["rFonts", "b", "color", "sz", "szCs", "lang"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void SetDefaultsMergesOntoATemplatesOwnDefaults()
+    public async Task SetDefaultsMergesOntoATemplatesOwnDefaults()
     {
         // What Word 2016 writes into a blank document: faces through the theme, 11pt, and spacing
         // that also states the space after as automatic. A hanging indent is added so the
@@ -278,45 +279,45 @@ public class NewDocumentTests
         // The face is stated for Latin text, so the theme references for it go: Word would honour
         // them over the name. The template's own references for the other scripts stay.
         var fonts = defaults.RunPropertiesDefault!.RunPropertiesBaseStyle!.RunFonts!;
-        Assert.That(fonts.Ascii!.Value, Is.EqualTo("Arial"));
-        Assert.That(fonts.HighAnsi!.Value, Is.EqualTo("Arial"));
-        Assert.That(fonts.AsciiTheme, Is.Null);
-        Assert.That(fonts.HighAnsiTheme, Is.Null);
-        Assert.That(fonts.EastAsiaTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorHighAnsi));
-        Assert.That(fonts.ComplexScriptTheme!.Value, Is.EqualTo(W.ThemeFontValues.MinorBidi));
-        Assert.That(defaults.RunPropertiesDefault.RunPropertiesBaseStyle.FontSize!.Val!.Value, Is.EqualTo("22"));
+        await Assert.That(fonts.Ascii!.Value).IsEqualTo("Arial");
+        await Assert.That(fonts.HighAnsi!.Value).IsEqualTo("Arial");
+        await Assert.That(fonts.AsciiTheme).IsNull();
+        await Assert.That(fonts.HighAnsiTheme).IsNull();
+        await Assert.That(fonts.EastAsiaTheme!.Value).IsEqualTo(W.ThemeFontValues.MinorHighAnsi);
+        await Assert.That(fonts.ComplexScriptTheme!.Value).IsEqualTo(W.ThemeFontValues.MinorBidi);
+        await Assert.That(defaults.RunPropertiesDefault.RunPropertiesBaseStyle.FontSize!.Val!.Value).IsEqualTo("22");
 
         // Automatic spacing would win over the zero, so stating the space after removes it.
         var spacing = defaults.ParagraphPropertiesDefault!.ParagraphPropertiesBaseStyle!.SpacingBetweenLines!;
-        Assert.That(spacing.After!.Value, Is.EqualTo("0"));
-        Assert.That(spacing.AfterAutoSpacing, Is.Null);
-        Assert.That(spacing.Line!.Value, Is.EqualTo("259"));
-        Assert.That(spacing.LineRule!.Value, Is.EqualTo(W.LineSpacingRuleValues.Auto));
+        await Assert.That(spacing.After!.Value).IsEqualTo("0");
+        await Assert.That(spacing.AfterAutoSpacing).IsNull();
+        await Assert.That(spacing.Line!.Value).IsEqualTo("259");
+        await Assert.That(spacing.LineRule!.Value).IsEqualTo(W.LineSpacingRuleValues.Auto);
 
         // First-line and hanging are one slot, so stating one removes the other.
         var indentation = defaults.ParagraphPropertiesDefault.ParagraphPropertiesBaseStyle.Indentation!;
-        Assert.That(indentation.FirstLine!.Value, Is.EqualTo("720"));
-        Assert.That(indentation.Hanging, Is.Null);
+        await Assert.That(indentation.FirstLine!.Value).IsEqualTo("720");
+        await Assert.That(indentation.Hanging).IsNull();
     }
 
     [Test]
-    public void SetDefaultsDoesNotDuplicateTheDefaultsElement()
+    public async Task SetDefaultsDoesNotDuplicateTheDefaultsElement()
     {
         using var document = Document.Create();
         document.Styles.SetDefaults(_ => _.Size = 10, _ => _.SpaceAfter = 0);
         document.Styles.EnsureBuiltIn(BuiltInStyle.Heading1);
 
         var styles = DocumentAssert.PartXml(document, "styles")!;
-        Assert.That(Regex.Matches(styles, "<w:docDefaults>").Count, Is.EqualTo(1));
+        await Assert.That(Regex.Matches(styles, "<w:docDefaults>").Count).IsEqualTo(1);
         // docDefaults leads the part, ahead of every style definition.
-        Assert.That(
-            styles.IndexOf("<w:docDefaults>", StringComparison.Ordinal),
-            Is.LessThan(styles.IndexOf("<w:style ", StringComparison.Ordinal)));
+        await Assert.That(
+            styles.IndexOf("<w:docDefaults>", StringComparison.Ordinal))
+            .IsLessThan(styles.IndexOf("<w:style ", StringComparison.Ordinal));
         DocumentAssert.IsValid(document);
     }
 
     [Test]
-    public void OpenForAppendLeavesTheDocumentsOwnDefaultsAndSettingsAlone()
+    public async Task OpenForAppendLeavesTheDocumentsOwnDefaultsAndSettingsAlone()
     {
         // A template that states neither: what it says, or does not, is what the appended content
         // is meant to inherit, so appending to it must not write a new document's values in.
@@ -326,12 +327,12 @@ public class NewDocumentTests
         using var stream = new MemoryStream(document.ToArray());
         using var package = WordprocessingDocument.Open(stream, false);
         var main = package.MainDocumentPart!;
-        Assert.That(main.StyleDefinitionsPart, Is.Null);
-        Assert.That(main.DocumentSettingsPart, Is.Null);
+        await Assert.That(main.StyleDefinitionsPart).IsNull();
+        await Assert.That(main.DocumentSettingsPart).IsNull();
     }
 
     [Test]
-    public void EvenPageHeadersGoAheadOfCompat()
+    public async Task EvenPageHeadersGoAheadOfCompat()
     {
         using var document = Document.Create();
         document.Body.Section.AddHeader(HeaderFooterKind.Even).Paragraph("Even");
@@ -341,11 +342,11 @@ public class NewDocumentTests
 
         // evenAndOddHeaders precedes compat in CT_Settings. Appended, it landed after the compat a
         // new document now carries, and the settings part was out of sequence.
-        Assert.That(SettingsChildren(document), Is.EqualTo(["evenAndOddHeaders", "compat"]));
+        await Assert.That(SettingsChildren(document)).IsEquivalentTo(["evenAndOddHeaders", "compat"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void EvenPageHeadersInAnOpenedDocumentGoWhereTheSchemaSays()
+    public async Task EvenPageHeadersInAnOpenedDocumentGoWhereTheSchemaSays()
     {
         var settings = new W.Settings();
         settings.AppendChild(
@@ -360,9 +361,9 @@ public class NewDocumentTests
         document.Body.Section.AddHeader(HeaderFooterKind.Even).Paragraph("Even");
 
         DocumentAssert.IsValid(document);
-        Assert.That(
-            SettingsChildren(document),
-            Is.EqualTo(["defaultTabStop", "evenAndOddHeaders", "compat", "rsids"]));
+        await Assert.That(
+            SettingsChildren(document))
+            .IsEquivalentTo(["defaultTabStop", "evenAndOddHeaders", "compat", "rsids"], CollectionOrdering.Matching);
     }
 
     static List<string> SettingsChildren(Document document)

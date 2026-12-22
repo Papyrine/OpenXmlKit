@@ -1,76 +1,78 @@
 /// <summary>
 /// The characters XML forbids, which nothing rejects until Save.
 /// </summary>
-[TestFixture]
 public class XmlCharsTests
 {
     [Test]
-    public void CleanTextIsReturnedUntouched()
+    public async Task CleanTextIsReturnedUntouched()
     {
         const string value = "Ordinary text\twith a tab\nand a newline.";
-        Assert.That(XmlChars.Strip(value), Is.SameAs(value));
-        Assert.That(XmlChars.IsValid(value), Is.True);
+        await Assert.That(XmlChars.Strip(value)).IsSameReferenceAs(value);
+        await Assert.That(XmlChars.IsValid(value)).IsTrue();
     }
 
     [Test]
-    public void ForbiddenControlsAreRemoved()
+    public async Task ForbiddenControlsAreRemoved()
     {
-        Assert.That(XmlChars.Strip("a\u0001b\u001Fc"), Is.EqualTo("abc"));
+        await Assert.That(XmlChars.Strip("a\u0001b\u001Fc")).IsEqualTo("abc");
         // Tab, line feed and carriage return are the three controls XML keeps.
-        Assert.That(XmlChars.Strip("a\tb\nc\rd"), Is.EqualTo("a\tb\nc\rd"));
+        await Assert.That(XmlChars.Strip("a\tb\nc\rd")).IsEqualTo("a\tb\nc\rd");
     }
 
     [Test]
-    public void APairedSurrogateSurvivesAndALoneOneDoesNot()
+    public async Task APairedSurrogateSurvivesAndALoneOneDoesNot()
     {
         // A matched pair is one character and has to be stepped over together; testing either half
         // alone would drop a perfectly valid emoji.
-        Assert.That(XmlChars.Strip("a\U0001F600b"), Is.EqualTo("a\U0001F600b"));
-        Assert.That(XmlChars.Strip("a\uD83Db"), Is.EqualTo("ab"));
-        Assert.That(XmlChars.Strip("a\uDE00b"), Is.EqualTo("ab"));
+        await Assert.That(XmlChars.Strip("a\U0001F600b")).IsEqualTo("a\U0001F600b");
+        await Assert.That(XmlChars.Strip("a\uD83Db")).IsEqualTo("ab");
+        await Assert.That(XmlChars.Strip("a\uDE00b")).IsEqualTo("ab");
     }
 
     [Test]
-    public void NonCharactersAreRemoved()
+    public async Task NonCharactersAreRemoved()
     {
-        Assert.That(XmlChars.Strip("a\uFFFE\uFFFFb"), Is.EqualTo("ab"));
-        Assert.That(XmlChars.Strip("a\uFFFDb"), Is.EqualTo("a\uFFFDb"));
+        await Assert.That(XmlChars.Strip("a\uFFFE\uFFFFb")).IsEqualTo("ab");
+        await Assert.That(XmlChars.Strip("a\uFFFDb")).IsEqualTo("a\uFFFDb");
     }
 
     [Test]
-    public void CleanSpansComeBackAsTheSameMemory()
+    public async Task CleanSpansComeBackAsTheSameMemory()
     {
         // The contract the span overload exists for: a parser holding a slice of its input pays
         // nothing for text that needs no changing.
-        var source = "Ordinary text".AsSpan();
-        Assert.That(XmlChars.Strip(source) == source, Is.True);
+        await Assert.That(ReturnsTheSameMemory("Ordinary text")).IsTrue();
 
-        var dirty = "a\u0001b".AsSpan();
-        Assert.That(XmlChars.Strip(dirty) == dirty, Is.False);
-        Assert.That(XmlChars.Strip(dirty).ToString(), Is.EqualTo("ab"));
+        var dirty = "a\u0001b";
+        await Assert.That(ReturnsTheSameMemory(dirty)).IsFalse();
+        await Assert.That(XmlChars.Strip(dirty.AsSpan()).ToString()).IsEqualTo("ab");
     }
 
     [Test]
-    public void ASurrogatePairDoesNotForceACopy()
-    {
+    public async Task ASurrogatePairDoesNotForceACopy() =>
         // The scan cannot tell a paired surrogate from a lone one, so it stops on both; only the
         // walk can, and having decided nothing is wrong it must hand back the original memory.
-        var source = "a\U0001F600b".AsSpan();
-        Assert.That(XmlChars.Strip(source) == source, Is.True);
+        await Assert.That(ReturnsTheSameMemory("a\U0001F600b")).IsTrue();
+
+    // Compared here rather than in the tests, because a span cannot be held across an await.
+    static bool ReturnsTheSameMemory(string value)
+    {
+        var source = value.AsSpan();
+        return XmlChars.Strip(source) == source;
     }
 
     [Test]
-    public void TheTwoOverloadsAgree()
+    public async Task TheTwoOverloadsAgree()
     {
         string[] values = ["", "plain", "a\u0001b", "a\uD83Db", "a\U0001F600b", "\uFFFE", "\t\n\r"];
         foreach (var value in values)
         {
-            Assert.That(XmlChars.Strip(value.AsSpan()).ToString(), Is.EqualTo(XmlChars.Strip(value)), value);
+            await Assert.That(XmlChars.Strip(value.AsSpan()).ToString()).IsEqualTo(XmlChars.Strip(value)).Because(value);
         }
     }
 
     [Test]
-    public void TextWrittenThroughTheBuildApiIsStripped()
+    public async Task TextWrittenThroughTheBuildApiIsStripped()
     {
         using var document = Document.Create();
         document.Body.Paragraph("before\u0001after");
@@ -81,7 +83,7 @@ public class XmlCharsTests
         var bytes = DocumentAssert.IsValid(document);
 
         using var read = DocumentView.Open(bytes);
-        Assert.That(read.Body.Paragraphs.First().Text, Is.EqualTo("beforeafter"));
-        Assert.That(read.Body.Paragraphs.ElementAt(1).Fields.Single().Value, Is.EqualTo("12"));
+        await Assert.That(read.Body.Paragraphs.First().Text).IsEqualTo("beforeafter");
+        await Assert.That(read.Body.Paragraphs.ElementAt(1).Fields.Single().Value).IsEqualTo("12");
     }
 }

@@ -8,5 +8,4 @@ global using System.Runtime.CompilerServices;
 global using System.Text;
 global using DocumentFormat.OpenXml;
 global using DocumentFormat.OpenXml.Packaging;
-global using NUnit.Framework;
 global using OpenXmlKit.Streaming;

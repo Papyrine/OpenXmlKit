@@ -14,11 +14,10 @@
 // through Append. These tests are what makes that rule safe to rely on — if an SDK upgrade ever
 // regresses the behaviour, this fails rather than shipping documents Word calls corrupt.
 #pragma warning disable IDE0017 // assignment order is the subject of these tests
-[TestFixture]
 public class SchemaOrderTests
 {
     [Test]
-    public void RunProperties_AssignedInReverse_EmitInSchemaOrder()
+    public async Task RunProperties_AssignedInReverse_EmitInSchemaOrder()
     {
         var properties = new W.RunProperties
         {
@@ -53,13 +52,13 @@ public class SchemaOrderTests
             }
         };
 
-        Assert.That(
-            LocalNames(properties),
-            Is.EqualTo(["rFonts", "b", "i", "smallCaps", "strike", "color", "sz", "u", "shd", "vertAlign"]));
+        await Assert.That(
+            LocalNames(properties))
+            .IsEquivalentTo(["rFonts", "b", "i", "smallCaps", "strike", "color", "sz", "u", "shd", "vertAlign"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void TableCellProperties_AssignedInReverse_EmitInSchemaOrder()
+    public async Task TableCellProperties_AssignedInReverse_EmitInSchemaOrder()
     {
         var properties = new W.TableCellProperties
         {
@@ -89,13 +88,13 @@ public class SchemaOrderTests
             }
         };
 
-        Assert.That(
-            LocalNames(properties),
-            Is.EqualTo(["tcW", "gridSpan", "vMerge", "tcBorders", "shd", "tcMar", "vAlign"]));
+        await Assert.That(
+            LocalNames(properties))
+            .IsEquivalentTo(["tcW", "gridSpan", "vMerge", "tcBorders", "shd", "tcMar", "vAlign"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void ParagraphProperties_AssignedInReverse_EmitInSchemaOrder()
+    public async Task ParagraphProperties_AssignedInReverse_EmitInSchemaOrder()
     {
         var properties = new W.ParagraphProperties
         {
@@ -124,9 +123,9 @@ public class SchemaOrderTests
             }
         };
 
-        Assert.That(
-            LocalNames(properties),
-            Is.EqualTo([
+        await Assert.That(
+            LocalNames(properties))
+            .IsEquivalentTo([
                 "pStyle",
                 "keepNext",
                 "pBdr",
@@ -134,11 +133,11 @@ public class SchemaOrderTests
                 "spacing",
                 "ind",
                 "jc"
-            ]));
+            ], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void TableProperties_AssignedInReverse_EmitInSchemaOrder()
+    public async Task TableProperties_AssignedInReverse_EmitInSchemaOrder()
     {
         var properties = new W.TableProperties
         {
@@ -163,20 +162,20 @@ public class SchemaOrderTests
             }
         };
 
-        Assert.That(
-            LocalNames(properties),
-            Is.EqualTo([
+        await Assert.That(
+            LocalNames(properties))
+            .IsEquivalentTo([
                 "tblStyle",
                 "tblW",
                 "tblBorders",
                 "tblLayout",
                 "tblCellMar",
                 "tblLook"
-            ]));
+            ], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void Style_AssignedInReverse_EmitInSchemaOrder()
+    public async Task Style_AssignedInReverse_EmitInSchemaOrder()
     {
         var style = new W.Style
         {
@@ -201,9 +200,9 @@ public class SchemaOrderTests
             }
         };
 
-        Assert.That(
-            LocalNames(style),
-            Is.EqualTo([
+        await Assert.That(
+            LocalNames(style))
+            .IsEquivalentTo([
                 "name",
                 "basedOn",
                 "next",
@@ -211,11 +210,11 @@ public class SchemaOrderTests
                 "qFormat",
                 "pPr",
                 "rPr"
-            ]));
+            ], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void Append_PreservesInsertionOrder_WhichIsWhyItIsNotUsed()
+    public async Task Append_PreservesInsertionOrder_WhichIsWhyItIsNotUsed()
     {
         // The counterexample. This is the behaviour that forces every Append-based caller in the
         // estate to know the sequence; it is documented here so the rule above has a reason
@@ -238,18 +237,18 @@ public class SchemaOrderTests
                 Ascii = "Calibri"
             });
 
-        Assert.That(
-            LocalNames(properties),
-            Is.EqualTo([
+        await Assert.That(
+            LocalNames(properties))
+            .IsEquivalentTo([
                 "vertAlign",
                 "u",
                 "b",
                 "rFonts"
-            ]));
+            ], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void SectionPropertiesArePlacedRatherThanAppended()
+    public async Task SectionPropertiesArePlacedRatherThanAppended()
     {
         // sectPr is the one properties container with no typed properties to assign through:
         // header and footer references repeat, so the SDK generates none. Appending is therefore
@@ -280,11 +279,11 @@ public class SchemaOrderTests
         var properties = read.MainPart.Document!.Body!.GetFirstChild<W.SectionProperties>()!;
 
         // pgSz precedes pgBorders in CT_SectPr, and did not before this was pinned.
-        Assert.That(LocalNames(properties), Is.EqualTo(["pgSz", "pgBorders"]));
+        await Assert.That(LocalNames(properties)).IsEquivalentTo(["pgSz", "pgBorders"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void HeaderReferencesStillLeadTheSection()
+    public async Task HeaderReferencesStillLeadTheSection()
     {
         using var document = Document.Create();
         var section = document.Body.Section;
@@ -295,7 +294,7 @@ public class SchemaOrderTests
 
         using var read = DocumentView.Open(bytes);
         var properties = read.MainPart.Document!.Body!.GetFirstChild<W.SectionProperties>()!;
-        Assert.That(LocalNames(properties).First(), Is.EqualTo("headerReference"));
+        await Assert.That(LocalNames(properties).First()).IsEqualTo("headerReference");
     }
 
     [Test]
@@ -320,7 +319,7 @@ public class SchemaOrderTests
     }
 
     [Test]
-    public void TheTableAgreesWithTheSdk()
+    public async Task TheTableAgreesWithTheSdk()
     {
         // The table is generated from the SDK's schema data, so the guard that matters is whether
         // it still agrees with the SDK itself. Assigning through a typed property goes via
@@ -368,44 +367,44 @@ public class SchemaOrderTests
                 continue;
             }
 
-            Assert.That(positions, Has.None.EqualTo(-1), type.Name);
-            Assert.That(positions, Is.Ordered.Ascending, type.Name);
+            await Assert.That(positions).DoesNotContain(-1).Because(type.Name);
+            await Assert.That(positions).IsInOrder().Because(type.Name);
             containers++;
             children += positions.Count;
         }
 
-        TestContext.Out.WriteLine($"COVERAGE {children} children across {containers} containers");
+        Console.WriteLine($"COVERAGE {children} children across {containers} containers");
 
         // The containers with no typed properties at all are the ones the table exists for, and
         // the SDK cannot be asked about those — they are covered by the written-out checks below.
-        Assert.That(containers, Is.GreaterThan(50));
+        await Assert.That(containers).IsGreaterThan(50);
     }
 
     [Test]
-    public void TheTableAgreesWithTheSequencesThisLibraryReliesOn()
+    public async Task TheTableAgreesWithTheSequencesThisLibraryReliesOn()
     {
         // Spot checks written from the specification rather than from the generator, so a bad
         // regeneration is caught by something that read the order independently.
-        Assert.That(
-            SchemaOrder.IndexOf(new W.SectionProperties(), new W.PageSize()),
-            Is.LessThan(SchemaOrder.IndexOf(new W.SectionProperties(), new W.PageBorders())));
+        await Assert.That(
+            SchemaOrder.IndexOf(new W.SectionProperties(), new W.PageSize()))
+            .IsLessThan(SchemaOrder.IndexOf(new W.SectionProperties(), new W.PageBorders()));
 
-        Assert.That(
-            SchemaOrder.IndexOf(new W.TableCellProperties(), new W.GridSpan()),
-            Is.LessThan(SchemaOrder.IndexOf(new W.TableCellProperties(), new W.VerticalMerge())));
+        await Assert.That(
+            SchemaOrder.IndexOf(new W.TableCellProperties(), new W.GridSpan()))
+            .IsLessThan(SchemaOrder.IndexOf(new W.TableCellProperties(), new W.VerticalMerge()));
 
         // The case the SDK's own typed properties cannot reach: documentProtection is the
         // thirty-fifth child of CT_Settings, and the generator stops emitting them at twenty-one.
-        Assert.That(
-            SchemaOrder.IndexOf(new W.Settings(), new W.DocumentProtection()),
-            Is.GreaterThan(SchemaOrder.IndexOf(new W.Settings(), new W.Zoom())));
-        Assert.That(
-            SchemaOrder.IndexOf(new W.Settings(), new W.DocumentProtection()),
-            Is.LessThan(SchemaOrder.IndexOf(new W.Settings(), new W.Compatibility())));
+        await Assert.That(
+            SchemaOrder.IndexOf(new W.Settings(), new W.DocumentProtection()))
+            .IsGreaterThan(SchemaOrder.IndexOf(new W.Settings(), new W.Zoom()));
+        await Assert.That(
+            SchemaOrder.IndexOf(new W.Settings(), new W.DocumentProtection()))
+            .IsLessThan(SchemaOrder.IndexOf(new W.Settings(), new W.Compatibility()));
     }
 
     [Test]
-    public void PlaceInsertsIntoALongSequenceTheSdkGivesNoTypedPropertyFor()
+    public async Task PlaceInsertsIntoALongSequenceTheSdkGivesNoTypedPropertyFor()
     {
         // What a caller hand-maintains a list of thirty-four types to do today.
         // In the sequence the schema states, as a real settings part would be.
@@ -422,24 +421,24 @@ public class SchemaOrderTests
                 Enforcement = true
             });
 
-        Assert.That(
-            LocalNames(settings),
-            Is.EqualTo(["documentProtection", "defaultTabStop", "compat", "rsids"]));
+        await Assert.That(
+            LocalNames(settings))
+            .IsEquivalentTo(["documentProtection", "defaultTabStop", "compat", "rsids"], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void PlaceReplacesRatherThanDuplicating()
+    public async Task PlaceReplacesRatherThanDuplicating()
     {
         var properties = new W.SectionProperties();
         SchemaOrder.Place(properties, new W.PageSize { Width = 100U });
         SchemaOrder.Place(properties, new W.PageSize { Width = 200U });
 
-        Assert.That(LocalNames(properties), Is.EqualTo(["pgSz"]));
-        Assert.That(properties.GetFirstChild<W.PageSize>()!.Width!.Value, Is.EqualTo(200U));
+        await Assert.That(LocalNames(properties)).IsEquivalentTo(["pgSz"], CollectionOrdering.Matching);
+        await Assert.That(properties.GetFirstChild<W.PageSize>()!.Width!.Value).IsEqualTo(200U);
     }
 
     [Test]
-    public void AChildTheSequenceDoesNotMentionIsAppended()
+    public async Task AChildTheSequenceDoesNotMentionIsAppended()
     {
         // A choice imposes no order, so there is nothing to place against and nothing lost by
         // appending — which is what the SDK would have done anyway.
@@ -447,7 +446,7 @@ public class SchemaOrderTests
         properties.AppendChild(new W.PageSize());
         SchemaOrder.Place(properties, new W.Bold());
 
-        Assert.That(LocalNames(properties), Is.EqualTo(["pgSz", "b"]));
+        await Assert.That(LocalNames(properties)).IsEquivalentTo(["pgSz", "b"], CollectionOrdering.Matching);
     }
 
     static string Normalise(string value) =>
@@ -455,7 +454,7 @@ public class SchemaOrderTests
 
     static string TablePath()
     {
-        var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory != null &&
                !Directory.Exists(Path.Combine(directory.FullName, "OpenXmlKit", "Word")))
         {

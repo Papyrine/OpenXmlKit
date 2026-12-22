@@ -3,7 +3,6 @@ global using System.Text.RegularExpressions;
 global using System.Xml.Linq;
 global using DocumentFormat.OpenXml;
 global using DocumentFormat.OpenXml.Packaging;
-global using NUnit.Framework;
 global using OpenXmlKit;
 global using OpenXmlKit.Word;
 
@@ -15,3 +14,4 @@ global using OpenXmlKit.Word;
 global using W = DocumentFormat.OpenXml.Wordprocessing;
 global using System.Text;
 global using DocumentFormat.OpenXml.Validation;
+global using TUnit.Assertions.Enums;

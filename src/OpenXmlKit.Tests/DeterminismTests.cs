@@ -1,8 +1,7 @@
-[TestFixture]
 public class DeterminismTests
 {
     [Test]
-    public void TheSameContentProducesTheSamePartXml()
+    public async Task TheSameContentProducesTheSamePartXml()
     {
         var first = BuildParts();
         var second = BuildParts();
@@ -10,11 +9,11 @@ public class DeterminismTests
         // What this library controls, and all of it: the same calls produce byte-identical part
         // XML. Relationship ids are pinned rather than generated, and nothing in the emitters
         // depends on iteration order or on the clock.
-        Assert.That(second, Is.EqualTo(first));
+        await Assert.That(second).IsEqualTo(first);
     }
 
     [Test]
-    public void ThePackageItselfIsNotByteIdenticalWithoutDeterministicPackaging()
+    public async Task ThePackageItselfIsNotByteIdenticalWithoutDeterministicPackaging()
     {
         var first = Build();
         var second = Build();
@@ -28,11 +27,11 @@ public class DeterminismTests
         // That is deliberately the consumer's dependency rather than this package's: it changes how
         // every document in the process is written, which is not a decision a wrapper should make
         // on their behalf.
-        Assert.That(second, Is.Not.EqualTo(first));
+        await Assert.That(second).IsNotEquivalentTo(first, CollectionOrdering.Matching);
     }
 
     [Test]
-    public void RelationshipIdsArePinnedRatherThanGenerated()
+    public async Task RelationshipIdsArePinnedRatherThanGenerated()
     {
         using var document = Document.Create();
         document.Styles.EnsureBuiltIn(BuiltInStyle.Normal);
@@ -43,10 +42,10 @@ public class DeterminismTests
         using var package = WordprocessingDocument.Open(stream, false);
         var main = package.MainDocumentPart!;
 
-        Assert.That(main.GetIdOfPart(main.StyleDefinitionsPart!), Is.EqualTo("rStyles"));
-        Assert.That(main.GetIdOfPart(main.DocumentSettingsPart!), Is.EqualTo("rSettings"));
-        Assert.That(main.GetIdOfPart(main.NumberingDefinitionsPart!), Is.EqualTo("rNumbering"));
-        Assert.That(main.GetIdOfPart(main.ImageParts.Single()), Is.EqualTo("rImage1"));
+        await Assert.That(main.GetIdOfPart(main.StyleDefinitionsPart!)).IsEqualTo("rStyles");
+        await Assert.That(main.GetIdOfPart(main.DocumentSettingsPart!)).IsEqualTo("rSettings");
+        await Assert.That(main.GetIdOfPart(main.NumberingDefinitionsPart!)).IsEqualTo("rNumbering");
+        await Assert.That(main.GetIdOfPart(main.ImageParts.Single())).IsEqualTo("rImage1");
     }
 
     static string BuildParts()

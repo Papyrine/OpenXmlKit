@@ -36,6 +36,9 @@ msbuild.wrn
 *.symbols.nupkg
 nugets/
 
+# Microsoft.Testing.Platform reports
+TestResults/
+
 # Verify
 *.received.*
 *~$*.xlsx

@@ -1,11 +1,10 @@
 /// <summary>
 /// Conditional table formatting — what makes a table style more than a set of borders.
 /// </summary>
-[TestFixture]
 public class TableStyleTests
 {
     [Test]
-    public void ConditionalBlocksAreWrittenAndReadBack()
+    public async Task ConditionalBlocksAreWrittenAndReadBack()
     {
         using var document = Document.Create();
         document.Styles.Add(
@@ -32,14 +31,14 @@ public class TableStyleTests
         using var read = DocumentView.Open(bytes);
         var conditionals = read.Styles["Branded"]!.Value.ConditionalFormats.ToList();
 
-        Assert.That(conditionals.Select(_ => _.Area), Is.EqualTo([TableStyleArea.FirstRow, TableStyleArea.Band1Horizontal]));
-        Assert.That(conditionals[0].Font.Bold.IsOn, Is.True);
-        Assert.That(conditionals[0].CellFormat.Shading.BackgroundColor, Is.EqualTo(Color.FromRgb(0x223344)));
-        Assert.That(conditionals[1].CellFormat.Shading.BackgroundColor, Is.EqualTo(Color.FromRgb(0xEEEEEE)));
+        await Assert.That(conditionals.Select(_ => _.Area)).IsEquivalentTo([TableStyleArea.FirstRow, TableStyleArea.Band1Horizontal], CollectionOrdering.Matching);
+        await Assert.That(conditionals[0].Font.Bold.IsOn).IsTrue();
+        await Assert.That(conditionals[0].CellFormat.Shading.BackgroundColor).IsEqualTo(Color.FromRgb(0x223344));
+        await Assert.That(conditionals[1].CellFormat.Shading.BackgroundColor).IsEqualTo(Color.FromRgb(0xEEEEEE));
     }
 
     [Test]
-    public void AskingForTheSameAreaTwiceConfiguresTheSameBlock()
+    public async Task AskingForTheSameAreaTwiceConfiguresTheSameBlock()
     {
         using var document = Document.Create();
         var style = document.Styles.Add(StyleKind.Table, "Branded");
@@ -50,12 +49,12 @@ public class TableStyleTests
         using var read = DocumentView.Open(bytes);
 
         var conditional = read.Styles["Branded"]!.Value.ConditionalFormats.Single();
-        Assert.That(conditional.Font.Bold.IsOn, Is.True);
-        Assert.That(conditional.Font.AllCaps.IsOn, Is.True);
+        await Assert.That(conditional.Font.Bold.IsOn).IsTrue();
+        await Assert.That(conditional.Font.AllCaps.IsOn).IsTrue();
     }
 
     [Test]
-    public void TheCornerCellsMapToWordsCompassNames()
+    public async Task TheCornerCellsMapToWordsCompassNames()
     {
         using var document = Document.Create();
         var style = document.Styles.Add(StyleKind.Table, "Corners");
@@ -63,17 +62,17 @@ public class TableStyleTests
         style.Conditional(TableStyleArea.BottomRightCell).Font.Italic = true;
 
         var xml = DocumentAssert.PartXml(document, "styles")!;
-        Assert.That(xml, Does.Contain("w:type=\"nwCell\""));
-        Assert.That(xml, Does.Contain("w:type=\"seCell\""));
+        await Assert.That(xml).Contains("w:type=\"nwCell\"");
+        await Assert.That(xml).Contains("w:type=\"seCell\"");
 
         using var read = DocumentView.Open(document.ToArray());
-        Assert.That(
-            read.Styles["Corners"]!.Value.ConditionalFormats.Select(_ => _.Area),
-            Is.EqualTo([TableStyleArea.TopLeftCell, TableStyleArea.BottomRightCell]));
+        await Assert.That(
+            read.Styles["Corners"]!.Value.ConditionalFormats.Select(_ => _.Area))
+            .IsEquivalentTo([TableStyleArea.TopLeftCell, TableStyleArea.BottomRightCell], CollectionOrdering.Matching);
     }
 
     [Test]
-    public void FormattingTheSchemaForbidsInAnOverrideThrows()
+    public async Task FormattingTheSchemaForbidsInAnOverrideThrows()
     {
         // Deliberately not disposed: writing the styles part is what detects this, and disposing
         // saves, so a using block would raise the same error a second time out of the teardown.
@@ -85,23 +84,23 @@ public class TableStyleTests
         // does less than it says, so it is rejected instead.
         style.Conditional(TableStyleArea.FirstRow).CellFormat.Width = Width.Percent(50);
 
-        var exception = Assert.Throws<InvalidOperationException>(() => document.ToArray());
-        Assert.That(exception!.Message, Does.Contain("tcW"));
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => document.ToArray());
+        await Assert.That(exception!.Message).Contains("tcW");
     }
 
     [Test]
-    public void ARunOverrideCannotNameAnotherStyle()
+    public async Task ARunOverrideCannotNameAnotherStyle()
     {
         var document = Document.Create();
         var style = document.Styles.Add(StyleKind.Table, "Branded");
         style.Conditional(TableStyleArea.FirstRow).Font.StyleId = "Emphasis";
 
-        var exception = Assert.Throws<InvalidOperationException>(() => document.ToArray());
-        Assert.That(exception!.Message, Does.Contain("rStyle"));
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => document.ToArray());
+        await Assert.That(exception!.Message).Contains("rStyle");
     }
 
     [Test]
-    public void AStyleWithConditionalsKeepsItsTablePropertiesFirst()
+    public async Task AStyleWithConditionalsKeepsItsTablePropertiesFirst()
     {
         using var document = Document.Create();
         var style = document.Styles.Add(StyleKind.Table, "Branded");
@@ -111,7 +110,7 @@ public class TableStyleTests
         // tblPr precedes tblStylePr in CT_Style's sequence, and the two are written by separate
         // passes, so the order between them is the thing worth pinning.
         var xml = DocumentAssert.PartXml(document, "styles")!;
-        Assert.That(xml.IndexOf("<w:tblPr>", StringComparison.Ordinal), Is.LessThan(xml.IndexOf("<w:tblStylePr", StringComparison.Ordinal)));
+        await Assert.That(xml.IndexOf("<w:tblPr>", StringComparison.Ordinal)).IsLessThan(xml.IndexOf("<w:tblStylePr", StringComparison.Ordinal));
         DocumentAssert.IsValid(document);
     }
 }

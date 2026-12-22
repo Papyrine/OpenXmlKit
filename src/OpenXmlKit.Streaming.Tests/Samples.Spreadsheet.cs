@@ -1,6 +1,5 @@
 using DocumentFormat.OpenXml.Spreadsheet;
 
-[TestFixture]
 public partial class Samples
 {
     [Test]

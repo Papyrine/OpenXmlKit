@@ -1,7 +1,6 @@
 using DocumentFormat.OpenXml.Presentation;
 using Drawing = DocumentFormat.OpenXml.Drawing;
 
-[TestFixture]
 public class PresentationBuilderTests
 {
     [Test]
@@ -19,11 +18,11 @@ public class PresentationBuilderTests
         using var doc = PresentationDocument.Open(stream, false);
         var slideIds = doc.PresentationPart!.Presentation!.SlideIdList!.Elements<SlideId>().ToList();
 
-        using (Assert.EnterMultipleScope())
+        using (Assert.Multiple())
         {
-            Assert.That(slideIds, Has.Count.EqualTo(2));
-            Assert.That(doc.PresentationPart.SlideParts.Count(), Is.EqualTo(2));
-            Assert.That(doc.PresentationPart.SlideMasterParts.Count(), Is.EqualTo(1));
+            await Assert.That(slideIds).Count().IsEqualTo(2);
+            await Assert.That(doc.PresentationPart.SlideParts.Count()).IsEqualTo(2);
+            await Assert.That(doc.PresentationPart.SlideMasterParts.Count()).IsEqualTo(1);
         }
 
         stream.Position = 0;
@@ -42,7 +41,7 @@ public class PresentationBuilderTests
 
         stream.Position = 0;
         using var doc = PresentationDocument.Open(stream, false);
-        Assert.That(doc.PresentationPart!.Presentation, Is.Not.Null);
+        await Assert.That(doc.PresentationPart!.Presentation).IsNotNull();
     }
 
     [Test]
@@ -52,7 +51,7 @@ public class PresentationBuilderTests
         var presentation = new StreamingPresentationBuilder(stream, leaveOpen: true);
         await presentation.DisposeAsync();
 
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
             presentation.AddSlide(TitleSlide("Late")));
     }
 
