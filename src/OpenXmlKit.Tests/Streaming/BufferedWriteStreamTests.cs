@@ -1,3 +1,5 @@
+using System.Buffers;
+
 public class BufferedWriteStreamTests
 {
     [Test]
@@ -79,5 +81,105 @@ public class BufferedWriteStreamTests
         }
 
         await Assert.That(() => stream.WriteByte(0)).ThrowsNothing();
+    }
+
+    [Test]
+    public async Task Write_ASpanLargerThanTheBuffer()
+    {
+        using var stream = new MemoryStream();
+        var tracker = new SyncAsyncTrackingStream(stream);
+        var bytes = Enumerable.Range(0, 100).Select(_ => (byte) _).ToArray();
+
+        await using (var buffered = new BufferedWriteStream(tracker, bufferSize: 16, leaveOpen: true))
+        {
+            buffered.Write(bytes.AsSpan(0, 10));
+            buffered.Write(bytes.AsSpan(10));
+        }
+
+        await Assert.That(stream.ToArray()).IsEquivalentTo(bytes, CollectionOrdering.Matching);
+        // The array from the pool is longer than this. The writes are still the size asked for.
+        await Assert.That(tracker.SyncWriteCalls).IsEqualTo(6);
+    }
+
+    // The array has gone back to the pool by then, so writing to it would be writing to whatever
+    // has rented it since.
+    [Test]
+    public async Task Write_AfterDispose()
+    {
+        var buffered = new BufferedWriteStream(new MemoryStream(), bufferSize: 16, leaveOpen: false);
+        buffered.Dispose();
+
+        Assert.ThrowsExactly<ObjectDisposedException>(() => buffered.Write([1], 0, 1));
+        await Assert.ThrowsExactlyAsync<ObjectDisposedException>(async () => await buffered.WriteAsync(new byte[] { 1 }));
+    }
+
+    // A cancelled write can still be running, and it would send what the next user of the array
+    // puts in it.
+    [Test]
+    public async Task CancelledWrite_KeepsItsBuffer()
+    {
+        var target = new UnfinishedWriteStream();
+        var buffered = new BufferedWriteStream(target, bufferSize: 1024, leaveOpen: true);
+        buffered.Write(Enumerable.Repeat((byte) 1, 1000).ToArray(), 0, 1000);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => buffered.FlushAsync(new(canceled: true)));
+        buffered.Dispose();
+
+        await Assert.That(OverwritesWhatThePoolHandsOut(target.Pending)).IsFalse();
+    }
+
+    // Not a test of the pool, but that what one writer returns is there for the next.
+    [Test]
+    public async Task SmallDocument_DoesNotAllocateABuffer()
+    {
+        // The pool can be trimmed at any time, so the best of a few.
+        var allocated = Enumerable.Range(0, 10).Min(_ => WriteSmallDocument());
+
+        await Assert.That(allocated).IsLessThan(OpenXmlPackageWriter.DefaultBufferSize);
+    }
+
+    static long WriteSmallDocument()
+    {
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        using (var word = new StreamingWordDocumentBuilder(Stream.Null))
+        {
+            word.WriteDocument(new(new W.Body(new W.Paragraph(new W.Run(new W.Text("Small"))))));
+        }
+
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    static bool OverwritesWhatThePoolHandsOut(ReadOnlyMemory<byte> memory)
+    {
+        var before = memory.ToArray();
+        var rented = Enumerable.Range(0, 100)
+            .Select(_ => ArrayPool<byte>.Shared.Rent(1024))
+            .ToList();
+        foreach (var array in rented)
+        {
+            array.AsSpan().Fill(2);
+        }
+
+        var changed = !memory.Span.SequenceEqual(before);
+        foreach (var array in rented)
+        {
+            ArrayPool<byte>.Shared.Return(array);
+        }
+
+        return changed;
+    }
+
+    /// <summary>
+    /// Reports a write as cancelled while it still has the bytes to send.
+    /// </summary>
+    class UnfinishedWriteStream : MemoryStream
+    {
+        public ReadOnlyMemory<byte> Pending { get; private set; }
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, Cancel cancel = default)
+        {
+            Pending = buffer;
+            return ValueTask.FromCanceled(cancel);
+        }
     }
 }

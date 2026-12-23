@@ -1,3 +1,5 @@
+using System.Buffers;
+
 /// <summary>
 /// Write-only, forward-only buffer between a sync writer (e.g. <see cref="ZipArchive"/>
 /// in Create mode) and a target stream that benefits from larger/async writes
@@ -9,13 +11,17 @@
 /// written synchronously, and <see cref="PushAsync"/> sends what has built up.
 ///
 /// A buffer size of 0 passes everything straight on, unless it is held.
+///
+/// The buffer comes from the shared pool. For a small document it is most of what writing one
+/// allocates.
 /// </summary>
 sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) :
     Stream
 {
-    // What the buffer is emptied at. Holding can leave the array itself longer.
+    // What the buffer is emptied at. The array itself can be longer: the pool rounds up, and holding
+    // grows it.
     readonly int limit = Math.Max(bufferSize, 0);
-    byte[] buffer = new byte[Math.Max(bufferSize, 0)];
+    byte[] buffer = bufferSize > 0 ? ArrayPool<byte>.Shared.Rent(bufferSize) : [];
     int count;
     bool disposed;
 
@@ -53,40 +59,46 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
     public override void SetLength(long value) =>
         throw new NotSupportedException();
 
-    public override void Write(byte[] buffer, int offset, int count)
+    public override void Write(byte[] buffer, int offset, int count) =>
+        Write(buffer.AsSpan(offset, count));
+
+    // Overridden because ZipArchive calls it, and the base implementation copies into another
+    // array first.
+    public override void Write(ReadOnlySpan<byte> source)
     {
         if (HasFailed)
         {
             return;
         }
 
+        ObjectDisposedException.ThrowIf(disposed, this);
+
         if (Hold)
         {
-            EnsureCapacity(this.count + count);
-            Array.Copy(buffer, offset, this.buffer, this.count, count);
-            this.count += count;
+            EnsureCapacity(count + source.Length);
+            source.CopyTo(buffer.AsSpan(count));
+            count += source.Length;
             return;
         }
 
         if (limit == 0)
         {
             FlushBufferSync();
-            WriteToTarget(buffer, offset, count);
+            WriteToTarget(source);
             return;
         }
 
-        while (count > 0)
+        while (source.Length > 0)
         {
-            if (this.count >= limit)
+            if (count >= limit)
             {
                 FlushBufferSync();
             }
 
-            var toCopy = Math.Min(count, limit - this.count);
-            Array.Copy(buffer, offset, this.buffer, this.count, toCopy);
-            this.count += toCopy;
-            offset += toCopy;
-            count -= toCopy;
+            var toCopy = Math.Min(source.Length, limit - count);
+            source[..toCopy].CopyTo(buffer.AsSpan(count));
+            count += toCopy;
+            source = source[toCopy..];
         }
     }
 
@@ -99,6 +111,8 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
         {
             return;
         }
+
+        ObjectDisposedException.ThrowIf(disposed, this);
 
         if (limit == 0)
         {
@@ -175,8 +189,25 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
     {
         if (required > buffer.Length)
         {
-            Array.Resize(ref buffer, Math.Max(required, buffer.Length * 2));
+            var larger = ArrayPool<byte>.Shared.Rent(Math.Max(required, buffer.Length * 2));
+            buffer.AsSpan(0, count).CopyTo(larger);
+            ReturnBuffer();
+            buffer = larger;
         }
+    }
+
+    // After a failure the target may still hold the buffer. A cancelled write in particular can be
+    // running when its exception gets here, and would then send whatever the next user of the array
+    // puts in it. So it is left to the garbage collector.
+    void ReturnBuffer()
+    {
+        if (buffer.Length > 0 &&
+            !HasFailed)
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+
+        buffer = [];
     }
 
     void FlushBufferSync()
@@ -189,14 +220,24 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
 
         var toWrite = count;
         count = 0;
-        WriteToTarget(buffer, 0, toWrite);
+
+        // The array overload, since a target that overrides only that one copies a span first.
+        try
+        {
+            target.Write(buffer, 0, toWrite);
+        }
+        catch
+        {
+            HasFailed = true;
+            throw;
+        }
     }
 
-    void WriteToTarget(byte[] bytes, int offset, int length)
+    void WriteToTarget(ReadOnlySpan<byte> bytes)
     {
         try
         {
-            target.Write(bytes, offset, length);
+            target.Write(bytes);
         }
         catch
         {
@@ -235,6 +276,8 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
             }
             finally
             {
+                ReturnBuffer();
+
                 if (!leaveOpen)
                 {
                     target.Dispose();
@@ -260,6 +303,8 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
         }
         finally
         {
+            ReturnBuffer();
+
             if (!leaveOpen)
             {
                 await target.DisposeAsync();
