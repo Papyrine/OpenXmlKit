@@ -1,5 +1,4 @@
 using DocumentFormat.OpenXml.Spreadsheet;
-using OpenXmlKit.Streaming;
 
 /// <summary>
 /// A worksheet built whole and then written, against one whose rows are written as they are produced.

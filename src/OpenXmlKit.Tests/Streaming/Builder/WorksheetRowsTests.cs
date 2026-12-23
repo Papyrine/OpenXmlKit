@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-using System.Xml.Linq;
 using DocumentFormat.OpenXml.Spreadsheet;
 
 /// <summary>
@@ -120,7 +118,7 @@ public class WorksheetRowsTests
     [Test]
     public async Task OneRowUsedForAll()
     {
-        IEnumerable<Row> Reused()
+        static IEnumerable<Row> Reused()
         {
             var value = new CellValue();
             var row = new Row(new Cell(value));
@@ -210,6 +208,8 @@ public class WorksheetRowsTests
         await Assert.That(document.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<Row>().Count()).IsEqualTo(2);
     }
 
+    // The rows are not given the token here, since that AddWorksheetAsync passes it on is what is
+    // being tested.
     [Test]
     public async Task CancelledPartWay_ReachesTheRows()
     {
@@ -222,6 +222,7 @@ public class WorksheetRowsTests
             workbook.AddWorksheetAsync(
                 "Sheet",
                 new(),
+                // ReSharper disable once MethodSupportsCancellation
                 RowsAsync(
                     100,
                     index =>

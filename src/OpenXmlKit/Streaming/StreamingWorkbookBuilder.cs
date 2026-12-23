@@ -101,12 +101,12 @@ public sealed class StreamingWorkbookBuilder(
     /// arrive, so the compressed part does not have to be in memory either.
     /// </summary>
     /// <inheritdoc cref="AddWorksheet(string, Worksheet, IEnumerable{Row})"/>
-    public async Task AddWorksheetAsync(string name, Worksheet worksheet, IAsyncEnumerable<Row> rows, Cancel cancel = default)
+    public Task AddWorksheetAsync(string name, Worksheet worksheet, IAsyncEnumerable<Row> rows, Cancel cancel = default)
     {
         cancel.ThrowIfCancellationRequested();
 
         var xml = new WorksheetXml(worksheet);
-        await writer.WriteXmlPartAsync(
+        return writer.WriteXmlPartAsync(
             Register(name),
             worksheetContentType,
             xml.WriteStart,

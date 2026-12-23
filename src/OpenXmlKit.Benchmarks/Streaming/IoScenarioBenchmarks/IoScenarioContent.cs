@@ -1,6 +1,5 @@
 using DocumentFormat.OpenXml.Spreadsheet;
 using DocumentFormat.OpenXml.Wordprocessing;
-using OpenXmlKit.Streaming;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 static class IoScenarioContent
