@@ -24,7 +24,7 @@ public sealed class OpenXmlPackageWriter :
         Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
     };
 
-    BufferedWriteStream? bufferedStream;
+    BufferedWriteStream output;
     ZipArchive archive;
     CompressionLevel compressionLevel;
     List<(Uri PartUri, string ContentType)> contentTypes = [];
@@ -58,16 +58,14 @@ public sealed class OpenXmlPackageWriter :
     {
         this.compressionLevel = compressionLevel;
 
-        if (bufferSize > 0)
-        {
-            bufferedStream = new(stream, bufferSize, leaveOpen);
-            archive = new(bufferedStream, ZipArchiveMode.Create, leaveOpen: true);
-        }
-        else
-        {
-            archive = new(stream, ZipArchiveMode.Create, leaveOpen);
-        }
+        output = new(stream, bufferSize, leaveOpen);
+        archive = new(output, ZipArchiveMode.Create, leaveOpen: true);
     }
+
+    /// <summary>
+    /// Whether a part or the target has failed, so that there is no package to complete.
+    /// </summary>
+    internal bool HasFailed => output.HasFailed;
 
     /// <summary>
     /// Adds a package-level relationship (written to _rels/.rels on finalization).
@@ -118,6 +116,20 @@ public sealed class OpenXmlPackageWriter :
     {
         using var entry = CreatePart(partUri, contentType);
 
+        try
+        {
+            WriteContent(entry, rootElement, relationships);
+            entry.Dispose();
+        }
+        catch
+        {
+            output.HasFailed = true;
+            throw;
+        }
+    }
+
+    static void WriteContent(OpenXmlPartEntry entry, OpenXmlElement rootElement, IEnumerable<PartRelationship>? relationships)
+    {
         if (relationships is not null)
         {
             foreach (var relationship in relationships)
@@ -153,13 +165,28 @@ public sealed class OpenXmlPackageWriter :
     }
 
     /// <summary>
-    /// Disposes the writer, finalizing the package if not already done.
+    /// Disposes the writer, finalizing the package if not already done. After a part or the
+    /// target has failed there is no package to finalize, so nothing more is written.
     /// </summary>
     public void Dispose()
     {
-        Finish();
-        archive.Dispose();
-        bufferedStream?.Dispose();
+        try
+        {
+            if (!HasFailed)
+            {
+                Finish();
+                archive.Dispose();
+            }
+        }
+        catch
+        {
+            output.HasFailed = true;
+            throw;
+        }
+        finally
+        {
+            output.Dispose();
+        }
     }
 
     /// <summary>
@@ -168,15 +195,27 @@ public sealed class OpenXmlPackageWriter :
     /// — which include the ZIP central directory — are flushed to the target stream
     /// via <see cref="Stream.WriteAsync(ReadOnlyMemory{byte}, CancellationToken)"/>,
     /// so the calling thread is not blocked on network I/O during the final flush.
+    /// After a part or the target has failed there is no package to finalize, so nothing
+    /// more is written.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        Finish();
-        await archive.DisposeAsync();
-
-        if (bufferedStream is not null)
+        try
         {
-            await bufferedStream.DisposeAsync();
+            if (!HasFailed)
+            {
+                Finish();
+                await archive.DisposeAsync();
+            }
+        }
+        catch
+        {
+            output.HasFailed = true;
+            throw;
+        }
+        finally
+        {
+            await output.DisposeAsync();
         }
     }
 
@@ -194,15 +233,8 @@ public sealed class OpenXmlPackageWriter :
     /// — those spill synchronously during serialization regardless. Use a larger
     /// buffer if you need to avoid that.
     /// </remarks>
-    public Task FlushAsync(Cancel cancel = default)
-    {
-        if (bufferedStream is null)
-        {
-            return Task.CompletedTask;
-        }
-
-        return bufferedStream.FlushAsync(cancel);
-    }
+    public Task FlushAsync(Cancel cancel = default) =>
+        output.FlushAsync(cancel);
 
     void WritePackageRelationships()
     {
@@ -289,6 +321,11 @@ public sealed class OpenXmlPackageWriter :
         if (finished)
         {
             throw new InvalidOperationException("The package writer has already been finalized. No more parts can be added.");
+        }
+
+        if (HasFailed)
+        {
+            throw new InvalidOperationException("A part or the target stream has failed, so the package cannot be completed.");
         }
     }
 }

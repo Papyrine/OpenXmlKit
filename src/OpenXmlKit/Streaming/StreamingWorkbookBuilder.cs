@@ -63,7 +63,8 @@ public sealed class StreamingWorkbookBuilder(
     /// </summary>
     void Finish()
     {
-        if (finished)
+        if (finished ||
+            writer.HasFailed)
         {
             return;
         }
@@ -102,17 +103,29 @@ public sealed class StreamingWorkbookBuilder(
     /// </summary>
     public void Dispose()
     {
-        Finish();
-        writer.Dispose();
+        try
+        {
+            Finish();
+        }
+        finally
+        {
+            writer.Dispose();
+        }
     }
 
     /// <summary>
     /// Writes <c>xl/workbook.xml</c>, finalizes the package and flushes the last of it asynchronously.
     /// </summary>
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
-        Finish();
-        return writer.DisposeAsync();
+        try
+        {
+            Finish();
+        }
+        finally
+        {
+            await writer.DisposeAsync();
+        }
     }
 
     void ThrowIfFinished()
