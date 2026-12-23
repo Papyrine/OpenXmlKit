@@ -1,5 +1,3 @@
-using DocumentFormat.OpenXml.Spreadsheet;
-
 /// <summary>
 /// What is left behind when a package cannot be completed: the exception that caused it, a closed
 /// target, and nothing written after the failure.
@@ -10,19 +8,19 @@ public class FailureTests
 
     const string documentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
 
-    // The name goes into workbook.xml, which is written on dispose, so that is where it fails.
+    // The relationships of the package are written on dispose, so that is where it fails.
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task MainPartThatCannotBeWritten(bool async)
+    public async Task PackageThatCannotBeCompleted(bool async)
     {
         var target = new FailingStream();
 
         await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
             Use(
-                new StreamingWorkbookBuilder(target),
+                StreamingDocument.CreateWord(target),
                 async,
-                _ => _.AddWorksheet("bad\u0001name", new(new SheetData()))));
+                _ => _.AddRelationship(documentUri, "bad\u0001type")));
 
         await Assert.That(target.IsDisposed).IsTrue();
     }

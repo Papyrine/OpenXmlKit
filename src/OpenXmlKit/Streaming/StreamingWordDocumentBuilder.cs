@@ -14,6 +14,10 @@ namespace OpenXmlKit.Streaming;
 /// <see cref="WriteDocument"/> call — the document body is the only thing that
 /// can actually reference the header/footer ids the builder hands out, so the
 /// caller has to produce it.
+/// <para>
+/// Word does not open a package with no main document, so one that is finished without that call
+/// gets an empty document.
+/// </para>
 /// </remarks>
 /// <inheritdoc cref="OpenXmlPackageWriter(Stream, bool, int, CompressionLevel)"/>
 public sealed class StreamingWordDocumentBuilder(
@@ -160,17 +164,44 @@ public sealed class StreamingWordDocumentBuilder(
         writer.WriteAsync(() => WriteDocument(document), cancel);
 
     /// <summary>
-    /// Finalizes the package. Does not write the main document: <see cref="WriteDocument"/> does.
+    /// Finalizes the package, with an empty document if <see cref="WriteDocument"/> was not called.
     /// </summary>
-    public void Dispose() =>
-        writer.Dispose();
+    public void Dispose()
+    {
+        try
+        {
+            Finish();
+        }
+        finally
+        {
+            writer.Dispose();
+        }
+    }
 
     /// <summary>
-    /// Finalizes the package, without writing to the target synchronously. Does not write the main
-    /// document: <see cref="WriteDocument"/> does.
+    /// Finalizes the package, without writing to the target synchronously, and with an empty document
+    /// if <see cref="WriteDocument"/> was not called.
     /// </summary>
-    public ValueTask DisposeAsync() =>
-        writer.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await writer.WriteAsync(Finish, Cancel.None);
+        }
+        finally
+        {
+            await writer.DisposeAsync();
+        }
+    }
+
+    void Finish()
+    {
+        if (!documentWritten &&
+            !writer.HasFailed)
+        {
+            WriteDocument(new(new W.Body()));
+        }
+    }
 
     string AddSubPart(string partUri, string relativeTarget, string contentType, OpenXmlElement content, string relationshipType)
     {

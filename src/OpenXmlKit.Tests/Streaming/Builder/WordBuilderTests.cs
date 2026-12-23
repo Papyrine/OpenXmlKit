@@ -91,4 +91,43 @@ public class WordBuilderTests
         Assert.ThrowsExactly<InvalidOperationException>(() =>
             word.AddStyles(new()));
     }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task NoDocument_GetsAnEmptyOne(bool async)
+    {
+        using var stream = new MemoryStream();
+        var word = new StreamingWordDocumentBuilder(stream, leaveOpen: true);
+        word.AddHeader(new(new Paragraph()));
+
+        if (async)
+        {
+            await word.DisposeAsync();
+        }
+        else
+        {
+            word.Dispose();
+        }
+
+        stream.Position = 0;
+        using var document = WordprocessingDocument.Open(stream, false);
+        await Assert.That(document.MainDocumentPart!.Document!.Body).IsNotNull();
+        await Assert.That(document.MainDocumentPart.HeaderParts.Count()).IsEqualTo(1);
+    }
+
+    // There is no package left to complete, and trying to would replace the exception.
+    [Test]
+    public async Task NoDocument_AfterAFailure()
+    {
+        using var stream = new MemoryStream();
+
+        var exception = await Assert.ThrowsExactlyAsync<ArgumentException>(async () =>
+        {
+            await using var word = new StreamingWordDocumentBuilder(stream, leaveOpen: true);
+            word.AddHeader(new(new Paragraph(new Run(new Text("bad\u0001")))));
+        });
+
+        await Assert.That(exception!.Message).Contains("0x01");
+    }
 }

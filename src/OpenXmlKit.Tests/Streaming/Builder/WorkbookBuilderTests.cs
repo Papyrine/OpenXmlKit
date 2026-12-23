@@ -62,4 +62,102 @@ public class WorkbookBuilderTests
         Assert.ThrowsExactly<InvalidOperationException>(() =>
             workbook.AddWorksheet("Late", new(new SheetData())));
     }
+
+    // Each of these is refused by Excel, with nothing to say that it was the name.
+    [Test]
+    [Arguments("")]
+    [Arguments("a234567890b234567890c234567890d2")]
+    [Arguments("a:b")]
+    [Arguments("a\\b")]
+    [Arguments("a/b")]
+    [Arguments("a?b")]
+    [Arguments("a*b")]
+    [Arguments("a[b")]
+    [Arguments("a]b")]
+    [Arguments("'a")]
+    [Arguments("a'")]
+    [Arguments("a\u0001b")]
+    public async Task NameExcelRefuses(string name)
+    {
+        using var stream = new MemoryStream();
+
+        await using (var workbook = new StreamingWorkbookBuilder(stream, leaveOpen: true))
+        {
+            Assert.ThrowsExactly<ArgumentException>(() =>
+                workbook.AddWorksheet(name, new(new SheetData())));
+
+            // Refused before anything was written, so the workbook is still good.
+            workbook.AddWorksheet("Good", new(new SheetData()));
+        }
+
+        await Assert.That(ReadNames(stream)).IsEquivalentTo(["Good"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments("a234567890b234567890c234567890d")]
+    [Arguments("a'b")]
+    [Arguments(" ")]
+    [Arguments(" a ")]
+    [Arguments("a\tb")]
+    [Arguments("\U0001F600a34567890b234567890c234567890")]
+    public async Task NameExcelAccepts(string name)
+    {
+        using var stream = new MemoryStream();
+
+        await using (var workbook = new StreamingWorkbookBuilder(stream, leaveOpen: true))
+        {
+            workbook.AddWorksheet(name, new(new SheetData()));
+        }
+
+        await Assert.That(ReadNames(stream)).IsEquivalentTo([name], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments("Revenue")]
+    [Arguments("REVENUE")]
+    public async Task RepeatedName(string name)
+    {
+        using var stream = new MemoryStream();
+
+        await using (var workbook = new StreamingWorkbookBuilder(stream, leaveOpen: true))
+        {
+            workbook.AddWorksheet("Revenue", new(new SheetData()));
+            await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+                workbook.AddWorksheetAsync(name, new(new SheetData())));
+        }
+
+        await Assert.That(ReadNames(stream)).IsEquivalentTo(["Revenue"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task NoWorksheets_GetsAnEmptyOne(bool async)
+    {
+        using var stream = new MemoryStream();
+        var workbook = new StreamingWorkbookBuilder(stream, leaveOpen: true);
+
+        if (async)
+        {
+            await workbook.DisposeAsync();
+        }
+        else
+        {
+            workbook.Dispose();
+        }
+
+        await Assert.That(ReadNames(stream)).IsEquivalentTo(["Sheet1"], CollectionOrdering.Matching);
+    }
+
+    static List<string> ReadNames(Stream stream)
+    {
+        stream.Position = 0;
+        using var document = SpreadsheetDocument.Open(stream, false);
+        return
+        [
+            .. document.WorkbookPart!.Workbook!.Sheets!
+                .Elements<Sheet>()
+                .Select(_ => _.Name!.Value!)
+        ];
+    }
 }

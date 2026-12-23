@@ -177,6 +177,8 @@ workbook.AddWorksheet(
 
 The builder generates worksheet URIs (`/xl/worksheets/sheetN.xml`) and matching `rIdN` relationship ids automatically. `DisposeAsync` writes `xl/workbook.xml` referencing every worksheet that was added, in the order they were added.
 
+Excel refuses a workbook with a name it does not allow, and says only that the file is corrupt, so `AddWorksheet` throws an `ArgumentException` for one. A name has to be 1 to 31 characters, without any of `: \ / ? * [ ]`, without an apostrophe at the start or end, and different from the other names by more than case. A workbook that is disposed without any worksheets gets an empty one called `Sheet1`, because Excel does not open a workbook with none.
+
 
 ### Word document
 
@@ -241,7 +243,7 @@ word.WriteDocument(
 <sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Word.cs#L181-L236' title='Snippet source file'>snippet source</a> | <a href='#snippet-word-document-builder' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`AddStyles`/`AddNumbering`/`AddHeader`/`AddFooter` write the sub-part immediately and return the relationship id. For sub-parts that the document body needs to reference by id (`HeaderReference`, `FooterReference`), pass the returned string into the appropriate content element. `WriteDocument` writes the main `word/document.xml` last, with all accumulated relationships wired up — **it is explicit rather than dispose-triggered** because only the caller can produce a body that references the ids the builder hands out.
+`AddStyles`/`AddNumbering`/`AddHeader`/`AddFooter` write the sub-part immediately and return the relationship id. For sub-parts that the document body needs to reference by id (`HeaderReference`, `FooterReference`), pass the returned string into the appropriate content element. `WriteDocument` writes the main `word/document.xml` last, with all accumulated relationships wired up — **it is explicit rather than dispose-triggered** because only the caller can produce a body that references the ids the builder hands out. A document that is disposed without that call gets an empty body, because Word does not open a package with no main document.
 
 
 ### Presentation
