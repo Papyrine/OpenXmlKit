@@ -81,6 +81,7 @@ using var presentation = StreamingDocument.CreatePresentation(stream, leaveOpen:
 | `AddRelationship(partUri, relationshipType, id?)` | Adds a package-level relationship (written to `_rels/.rels`). Without an id it gets the next `rId{n}` not in use; an id already in use throws |
 | `CreatePart(partUri, contentType)` | Creates a part and returns an `OpenXmlPartEntry` for streaming writes |
 | `WritePart(partUri, contentType, rootElement, relationships?)` | One-shot: writes an element tree as a complete part |
+| `WritePartAsync(partUri, contentType, rootElement, relationships?, cancellationToken?)` | The same, without writing to the target stream synchronously |
 | `FlushAsync(cancellationToken?)` | Asynchronously flushes the internal write buffer to the target stream |
 | `Dispose()` / `DisposeAsync()` | Finalizes the package: writes rels + content types, disposes the archive, flushes the buffer |
 
@@ -116,7 +117,7 @@ The types in the previous section are a thin wrapper around OPC — they give yo
  * [`StreamingWordDocumentBuilder`](/src/OpenXmlKit/Streaming/StreamingWordDocumentBuilder.cs) — `docx` with optional styles, numbering, headers, and footers.
  * [`StreamingPresentationBuilder`](/src/OpenXmlKit/Streaming/StreamingPresentationBuilder.cs) — `pptx` with slides and an auto-generated default theme/master/layout scaffolding.
 
-Each builder inherits the streaming, buffering, and async-disposal behaviour of the underlying `OpenXmlPackageWriter` — parts are written as you add them, only a small list of relationship ids is held in memory between calls, and the final main part is flushed async on `await using` disposal.
+Each builder inherits the streaming, buffering, and async-disposal behaviour of the underlying `OpenXmlPackageWriter` — parts are written as you add them, only a small list of relationship ids is held in memory between calls, and the final main part is written async on `await using` disposal.
 
 ### Workbook
 
@@ -237,7 +238,7 @@ word.WriteDocument(
                     Id = footerId
                 }))));
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Word.cs#L182-L237' title='Snippet source file'>snippet source</a> | <a href='#snippet-word-document-builder' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Word.cs#L181-L236' title='Snippet source file'>snippet source</a> | <a href='#snippet-word-document-builder' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `AddStyles`/`AddNumbering`/`AddHeader`/`AddFooter` write the sub-part immediately and return the relationship id. For sub-parts that the document body needs to reference by id (`HeaderReference`, `FooterReference`), pass the returned string into the appropriate content element. `WriteDocument` writes the main `word/document.xml` last, with all accumulated relationships wired up — **it is explicit rather than dispose-triggered** because only the caller can produce a body that references the ids the builder hands out.
@@ -430,26 +431,27 @@ The writer works against any writable stream. This makes it suitable for writing
 
 ### Async disposal and remote sinks
 
-For remote sinks where per-write network latency dominates — SQL BLOB streams, cloud upload streams, HTTP response bodies — use `await using` so the final flush goes through the async path:
+For remote sinks such as SQL BLOB streams, cloud upload streams and HTTP response bodies, use the async methods together with `await using`. Nothing is then written to the target synchronously, however large the document is, so they are also what a target that refuses synchronous writes needs, as an ASP.NET Core response body does by default:
 
 <!-- snippet: async-usage -->
 <a id='snippet-async-usage'></a>
 ```cs
 await using var writer = StreamingDocument.CreateWord(stream, leaveOpen: true);
 
-writer.WritePart(
+await writer.WritePartAsync(
     new("/word/document.xml", UriKind.Relative),
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
     new Document(new Body(new Paragraph(new Run(new Text("Streamed async!"))))));
 
-// DisposeAsync (triggered by `await using`) asynchronously flushes
-// the final buffer — including the ZIP central directory — so remote
-// sinks like SQL BLOB streams don't block the thread on network I/O.
+// DisposeAsync (triggered by `await using`) writes the rest of the
+// package, including the ZIP central directory, asynchronously too.
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Word.cs#L130-L141' title='Snippet source file'>snippet source</a> | <a href='#snippet-async-usage' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Word.cs#L130-L140' title='Snippet source file'>snippet source</a> | <a href='#snippet-async-usage' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Internally the writer wraps the target stream in a fixed-size buffer (default 80 KB). `ZipArchive` writes into the buffer synchronously as parts are produced; the buffer only hits the target stream when it fills, which batches many small deflate writes into a few larger ones. On `DisposeAsync`, the final buffer — which always contains the ZIP central directory and any trailing metadata — is pushed to the target via `Stream.WriteAsync`, so the calling thread is not blocked on the final network write.
+The builders have the same: `AddWorksheetAsync`, `AddSlideAsync`, and an async version of each method of `StreamingWordDocumentBuilder`.
+
+Internally the writer wraps the target stream in a buffer (default 80 KB), which batches many small deflate writes into a few larger ones. The synchronous methods write to the target each time it fills. The async methods let it grow until the part is complete and then send it with `Stream.WriteAsync`, in writes of the buffer size, so a part is held in memory in its compressed form while it is being written.
 
 The buffer size is configurable per writer. Pick a size matching your sink's preferred chunk size (SQL Server Large Value streams, Azure Blob block size, etc.):
 
@@ -465,12 +467,12 @@ using var writer = new OpenXmlPackageWriter(
     // 1 MB
     bufferSize: 1024 * 1024);
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Word.cs#L149-L158' title='Snippet source file'>snippet source</a> | <a href='#snippet-custom-buffer-size' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Word.cs#L148-L157' title='Snippet source file'>snippet source</a> | <a href='#snippet-custom-buffer-size' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`bufferSize: 0` disables buffering and writes directly to the target. This also disables async flushing on `DisposeAsync` — there's nothing left to flush — so use it only when the target is already a local/in-memory stream where the extra copy isn't worth it.
+`bufferSize: 0` disables buffering and writes directly to the target, so use it only when the target is already a local/in-memory stream where the extra copy isn't worth it. The async methods still hold each part until it is complete, and then send it in one write.
 
-For progressive async flushing at part boundaries — e.g. "write a worksheet, push its bytes to the sink async, then write the next one" — call `FlushAsync` between parts:
+What is left in the buffer after a part stays there until more fills it. To send it before carrying on, call `FlushAsync` between parts:
 
 <!-- snippet: flush-async -->
 <a id='snippet-flush-async'></a>
@@ -506,13 +508,15 @@ writer.WritePart(
 <sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Spreadsheet.cs#L44-L72' title='Snippet source file'>snippet source</a> | <a href='#snippet-flush-async' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`FlushAsync` pushes whatever is currently sitting in the internal buffer to the target stream via `WriteAsync`. It's a no-op when the buffer is empty or when the writer is unbuffered (`bufferSize: 0`). It does **not** eliminate sync writes that spill from inside a single `WritePart` call when the part is larger than the buffer — those are an inherent consequence of `ZipArchive`'s sync write surface and the only mitigation is a bigger buffer.
+`FlushAsync` pushes whatever is currently sitting in the internal buffer to the target stream via `WriteAsync`. It's a no-op when the buffer is empty or when the writer is unbuffered (`bufferSize: 0`).
+
+It is also how to write a part too large to hold even compressed to a target that takes no synchronous writes: use `CreatePart`, and call `FlushAsync` often enough as the content is written that less than a buffer builds up in between.
 
 Notes and limitations:
 
- * **XML serialization is synchronous.** `DocumentFormat.OpenXml`'s `OpenXmlElement.WriteTo(XmlWriter)` and `OpenXmlWriter` APIs are sync-only, and `ZipArchive` in Create mode calls sync `Write` on its underlying stream. The async surface exists at the writer's boundary — it cannot make the per-element serialization itself async.
- * **Intermediate writes may still be synchronous.** `ZipArchive` calls `Flush()` on its target stream at a few points, which drains the buffer synchronously. The async guarantee covers the final flush during `DisposeAsync` and explicit `FlushAsync` calls, not every write.
- * **Sync `Dispose` still works.** Calling `Dispose()` (or letting a `using` block dispose the writer) flushes the final buffer synchronously. Only switch to `await using` when you actually want the async flush behaviour.
+ * **XML serialization is synchronous.** `DocumentFormat.OpenXml`'s `OpenXmlElement.WriteTo(XmlWriter)` and `OpenXmlWriter` APIs are sync-only, and `ZipArchive` in Create mode calls sync `Write` on its underlying stream. The async methods keep the thread off the network, not off the CPU.
+ * **The synchronous methods write synchronously once the buffer is full.** A document that fits in the buffer is not written until `DisposeAsync`, but a larger one fails on a target that takes no synchronous writes.
+ * **Sync `Dispose` still works.** Calling `Dispose()` (or letting a `using` block dispose the writer) writes the last of the package synchronously.
 
 
 ### Compression level
@@ -530,13 +534,13 @@ await using var workbook = new StreamingWorkbookBuilder(
     leaveOpen: true,
     compressionLevel: CompressionLevel.Fastest);
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Word.cs#L166-L174' title='Snippet source file'>snippet source</a> | <a href='#snippet-custom-compression-level' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Word.cs#L165-L173' title='Snippet source file'>snippet source</a> | <a href='#snippet-custom-compression-level' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 
 ### Finalization
 
-`Dispose`/`DisposeAsync` finalizes the package: writes `_rels/.rels`, writes `[Content_Types].xml`, disposes the underlying `ZipArchive` (which emits the ZIP central directory), and — on the async path — flushes the remaining buffered bytes to the target via `WriteAsync`.
+`Dispose`/`DisposeAsync` finalizes the package: writes `_rels/.rels`, writes `[Content_Types].xml`, disposes the underlying `ZipArchive` (which emits the ZIP central directory), and writes the remaining buffered bytes to the target, with `WriteAsync` on the async path.
 
 When a part cannot be written, or the target refuses a write, there is no package left to finalize. The writer then writes nothing more, refuses further parts, and on dispose only closes the target (unless `leaveOpen` is set). The exception that caused it is the one the caller sees. What reached the target before that has no central directory, so nothing will open it as a complete document. Cancelling `FlushAsync` counts as such a failure, since there is no knowing how much of the buffer was taken.
 

@@ -76,6 +76,15 @@ public sealed class StreamingPresentationBuilder(
         slides.Add((slideRelId, 256U + (uint)(index - 1)));
     }
 
+    /// <summary>
+    /// Writes a slide part as <see cref="AddSlide"/> does, without writing to the target
+    /// synchronously. Use it for a target that allows no synchronous writes, such as an ASP.NET
+    /// Core response body.
+    /// </summary>
+    /// <inheritdoc cref="OpenXmlPackageWriter.WritePartAsync" path="/remarks"/>
+    public Task AddSlideAsync(Slide slide, Cancel cancel = default) =>
+        writer.WriteAsync(() => AddSlide(slide), cancel);
+
     static Uri slideMasterTargetFromPresentation = new("slideMasters/slideMaster1.xml", UriKind.Relative);
 
     /// <summary>
@@ -158,13 +167,13 @@ public sealed class StreamingPresentationBuilder(
     }
 
     /// <summary>
-    /// Writes <c>ppt/presentation.xml</c>, finalizes the package and flushes the last of it asynchronously.
+    /// Writes <c>ppt/presentation.xml</c> and finalizes the package, without writing to the target synchronously.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
         try
         {
-            Finish();
+            await writer.WriteAsync(Finish, Cancel.None);
         }
         finally
         {

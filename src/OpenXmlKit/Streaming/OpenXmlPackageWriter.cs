@@ -41,9 +41,8 @@ public sealed class OpenXmlPackageWriter :
     /// <param name="bufferSize">
     /// Size of the internal write buffer placed between <see cref="ZipArchive"/> and
     /// the target stream. Defaults to <see cref="DefaultBufferSize"/> (80 KB). Pass
-    /// <c>0</c> to disable buffering and write directly to the target stream — this
-    /// also disables async flushing on <see cref="DisposeAsync"/>, which would
-    /// otherwise asynchronously push the final buffer contents to the target.
+    /// <c>0</c> to disable buffering and write directly to the target stream. The
+    /// asynchronous methods then still send what they wrote in one write.
     /// Larger buffers reduce the number of writes that reach the target, which
     /// matters most for remote sinks like SQL BLOB streams or cloud upload streams.
     /// </param>
@@ -145,6 +144,51 @@ public sealed class OpenXmlPackageWriter :
     }
 
     /// <summary>
+    /// Creates a new part, writes the given element tree as its content and closes it, without
+    /// writing to the target synchronously. Use it for a target that allows no synchronous writes,
+    /// such as an ASP.NET Core response body.
+    /// </summary>
+    /// <remarks>
+    /// Serializing the elements is synchronous. The compressed bytes are kept until that is done,
+    /// and then sent. To keep less than a whole part, write it with <see cref="CreatePart"/> and
+    /// call <see cref="FlushAsync"/> as it goes.
+    /// </remarks>
+    public Task WritePartAsync(Uri partUri, string contentType, OpenXmlElement rootElement, IEnumerable<PartRelationship>? relationships = null, Cancel cancel = default) =>
+        WriteAsync(() => WritePart(partUri, contentType, rootElement, relationships), cancel);
+
+    /// <summary>
+    /// Runs <paramref name="write"/> with what it writes held back, and then sends that asynchronously.
+    /// </summary>
+    internal async Task<T> WriteAsync<T>(Func<T> write, Cancel cancel)
+    {
+        cancel.ThrowIfCancellationRequested();
+
+        T result;
+        output.Hold = true;
+        try
+        {
+            result = write();
+        }
+        finally
+        {
+            output.Hold = false;
+        }
+
+        await output.PushAsync(cancel);
+        return result;
+    }
+
+    /// <inheritdoc cref="WriteAsync{T}"/>
+    internal Task WriteAsync(Action write, Cancel cancel) =>
+        WriteAsync(
+            () =>
+            {
+                write();
+                return true;
+            },
+            cancel);
+
+    /// <summary>
     /// Writes _rels/.rels and [Content_Types].xml into the ZIP. Called by
     /// <see cref="Dispose"/> and <see cref="DisposeAsync"/>; does not itself
     /// write the ZIP central directory (the archive must be disposed for that).
@@ -192,10 +236,9 @@ public sealed class OpenXmlPackageWriter :
 
     /// <summary>
     /// Asynchronously disposes the writer, finalizing the package if not already done.
-    /// When an internal write buffer is in use (the default), the final buffer contents
-    /// — which include the ZIP central directory — are flushed to the target stream
-    /// via <see cref="Stream.WriteAsync(ReadOnlyMemory{byte}, CancellationToken)"/>,
-    /// so the calling thread is not blocked on network I/O during the final flush.
+    /// What is still to be written, including the ZIP central directory, goes to the target
+    /// stream via <see cref="Stream.WriteAsync(ReadOnlyMemory{byte}, CancellationToken)"/>,
+    /// so the calling thread is not blocked on network I/O.
     /// After a part or the target has failed there is no package to finalize, so nothing
     /// more is written.
     /// </summary>
@@ -205,6 +248,9 @@ public sealed class OpenXmlPackageWriter :
         {
             if (!HasFailed)
             {
+                // What finishing writes would otherwise reach the target synchronously if it
+                // happened to fill the buffer.
+                output.Hold = true;
                 Finish();
                 await archive.DisposeAsync();
             }
@@ -224,15 +270,14 @@ public sealed class OpenXmlPackageWriter :
     /// Asynchronously flushes any bytes currently sitting in the internal write
     /// buffer to the target stream via
     /// <see cref="Stream.WriteAsync(ReadOnlyMemory{byte}, CancellationToken)"/>.
-    /// Useful between <see cref="WritePart"/> calls to push accumulated bytes to
-    /// a remote sink at part boundaries. A no-op when the writer is unbuffered
-    /// (<c>bufferSize: 0</c>) or the buffer is empty.
+    /// Useful to push accumulated bytes to a remote sink between parts, or between the
+    /// elements of a part from <see cref="CreatePart"/>. A no-op when the writer is
+    /// unbuffered (<c>bufferSize: 0</c>) or the buffer is empty.
     /// </summary>
     /// <remarks>
-    /// This does not eliminate intermediate sync writes that occur when a single
-    /// <see cref="WritePart"/> call produces more bytes than the buffer can hold
-    /// — those spill synchronously during serialization regardless. Use a larger
-    /// buffer if you need to avoid that.
+    /// Bytes that fill the buffer between calls are still written synchronously. On a target
+    /// that allows no synchronous writes, use <see cref="WritePartAsync"/>, or call this often
+    /// enough that less than a buffer of compressed bytes builds up in between.
     /// </remarks>
     public Task FlushAsync(Cancel cancel = default) =>
         output.FlushAsync(cancel);

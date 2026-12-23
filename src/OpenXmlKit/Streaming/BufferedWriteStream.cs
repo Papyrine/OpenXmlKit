@@ -5,17 +5,17 @@
 ///
 /// Sync <see cref="Write(byte[], int, int)"/> calls accumulate in a managed
 /// buffer; the buffer is pushed to the target via sync <c>Write</c> when it
-/// fills. On <see cref="DisposeAsync"/> (or explicit <see cref="FlushAsync"/>)
-/// the pending buffer is pushed via async <c>WriteAsync</c>, so the final —
-/// and usually largest single — flush happens without blocking the thread on
-/// network I/O.
+/// fills. While <see cref="Hold"/> is on it grows instead, so that nothing is
+/// written synchronously, and <see cref="PushAsync"/> sends what has built up.
 ///
-/// A buffer size of 0 passes everything straight on.
+/// A buffer size of 0 passes everything straight on, unless it is held.
 /// </summary>
 sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) :
     Stream
 {
-    readonly byte[] buffer = new byte[Math.Max(bufferSize, 0)];
+    // What the buffer is emptied at. Holding can leave the array itself longer.
+    readonly int limit = Math.Max(bufferSize, 0);
+    byte[] buffer = new byte[Math.Max(bufferSize, 0)];
     int count;
     bool disposed;
 
@@ -25,6 +25,12 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
     /// is still open neither adds to the target nor throws over the exception already on its way.
     /// </summary>
     public bool HasFailed { get; set; }
+
+    /// <summary>
+    /// Keeps synchronous writes, however many, rather than passing them on. For a target such as an
+    /// ASP.NET Core response, which refuses them.
+    /// </summary>
+    public bool Hold { get; set; }
 
     public override bool CanRead => false;
     public override bool CanSeek => false;
@@ -54,20 +60,29 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
             return;
         }
 
-        if (this.buffer.Length == 0)
+        if (Hold)
         {
+            EnsureCapacity(this.count + count);
+            Array.Copy(buffer, offset, this.buffer, this.count, count);
+            this.count += count;
+            return;
+        }
+
+        if (limit == 0)
+        {
+            FlushBufferSync();
             WriteToTarget(buffer, offset, count);
             return;
         }
 
         while (count > 0)
         {
-            if (this.count == this.buffer.Length)
+            if (this.count >= limit)
             {
                 FlushBufferSync();
             }
 
-            var toCopy = Math.Min(count, this.buffer.Length - this.count);
+            var toCopy = Math.Min(count, limit - this.count);
             Array.Copy(buffer, offset, this.buffer, this.count, toCopy);
             this.count += toCopy;
             offset += toCopy;
@@ -85,38 +100,83 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
             return;
         }
 
-        if (buffer.Length == 0)
+        if (limit == 0)
         {
+            await FlushAsync(cancel);
             await WriteToTargetAsync(source, cancel);
             return;
         }
 
         while (source.Length > 0)
         {
-            if (count == buffer.Length)
+            if (count >= limit)
             {
-                await FlushBufferAsyncCore(cancel);
+                await PushAsync(cancel);
             }
 
-            var toCopy = Math.Min(source.Length, buffer.Length - count);
+            var toCopy = Math.Min(source.Length, limit - count);
             source.Span[..toCopy].CopyTo(buffer.AsSpan(count));
             count += toCopy;
             source = source[toCopy..];
         }
     }
 
-    public override void Flush() =>
-        FlushBufferSync();
-
-    public override Task FlushAsync(Cancel cancel)
+    /// <summary>
+    /// Does nothing. It is not the caller asking for the bytes to be sent, which is
+    /// <see cref="FlushAsync"/>, but <see cref="XmlWriter"/> and <see cref="ZipArchive"/> doing it at
+    /// the end of every part. Passing that on would write to the target synchronously each time,
+    /// however little had built up.
+    /// </summary>
+    public override void Flush()
     {
-        if (count == 0 ||
-            HasFailed)
+    }
+
+    public override async Task FlushAsync(Cancel cancel)
+    {
+        await PushAsync(cancel);
+
+        if (count > 0 &&
+            !HasFailed)
         {
-            return Task.CompletedTask;
+            var toWrite = count;
+            count = 0;
+            await WriteToTargetAsync(buffer.AsMemory(0, toWrite), cancel);
+        }
+    }
+
+    /// <summary>
+    /// Sends as many whole buffers as have built up, and keeps the rest. So what was held reaches
+    /// the target in writes of the same size as anything else.
+    /// </summary>
+    public async Task PushAsync(Cancel cancel)
+    {
+        if (HasFailed)
+        {
+            return;
         }
 
-        return FlushBufferAsyncCore(cancel);
+        var size = limit == 0 ? count : limit;
+        var sent = 0;
+        while (count > sent &&
+               count - sent >= size)
+        {
+            await WriteToTargetAsync(buffer.AsMemory(sent, size), cancel);
+            sent += size;
+        }
+
+        if (sent > 0)
+        {
+            count -= sent;
+            buffer.AsSpan(sent, count).CopyTo(buffer);
+        }
+    }
+
+    void EnsureCapacity(int required)
+    {
+        if (required > buffer.Length)
+        {
+            Array.Resize(ref buffer, Math.Max(required, buffer.Length * 2));
+        }
     }
 
     void FlushBufferSync()
@@ -130,13 +190,6 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
         var toWrite = count;
         count = 0;
         WriteToTarget(buffer, 0, toWrite);
-    }
-
-    async Task FlushBufferAsyncCore(Cancel cancel)
-    {
-        var toWrite = count;
-        count = 0;
-        await WriteToTargetAsync(buffer.AsMemory(0, toWrite), cancel);
     }
 
     void WriteToTarget(byte[] bytes, int offset, int length)

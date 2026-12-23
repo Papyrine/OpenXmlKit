@@ -574,11 +574,12 @@ public class OpenXmlPackageWriterTests
 
         // DisposeAsync must flush the tail of the buffer (at minimum the ZIP
         // central directory) via WriteAsync — that's the whole point of the
-        // async surface. ZipArchive may also trigger some intermediate sync
-        // flushes via Flush() calls, so we don't assert SyncWriteCalls == 0.
+        // async surface. Everything here fits in the buffer, so nothing is
+        // written synchronously either.
         using (Assert.Multiple())
         {
             await Assert.That(tracker.AsyncWriteCalls).IsGreaterThanOrEqualTo(1).Because("DisposeAsync should flush via WriteAsync at least once");
+            await Assert.That(tracker.SyncWriteCalls).IsZero();
             await Assert.That(tracker.TotalBytesWritten).IsGreaterThan(0);
         }
 
