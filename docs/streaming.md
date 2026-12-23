@@ -1245,6 +1245,17 @@ Real sinks with a large document (2,000 paragraphs for Word, 10,000 rows × 10 c
 | File (disk) | Spreadsheet | Standard | 156.9 ms | 75.39 MB | | |
 | | | ForwardOnly | 148.5 ms | 63.35 MB | -5% | -16% |
 
+### Rows written as they are enumerated (`WorksheetRowsBenchmarks`)
+
+The same rows of 10 numbers, in a worksheet built whole and passed to `AddWorksheet` separately. Measured on .NET 11.0. Peak heap is from a separate run that wrote to a file.
+
+| Rows | Approach | Mean | Allocated | Peak heap | Δ time |
+|---:|---|---:|---:|---:|---:|
+| 1,000 | Whole | 7.28 ms | 6.44 MB | | |
+| | Row by row | 5.98 ms | 6.44 MB | | -18% |
+| 100,000 | Whole | 1,457 ms | 640 MB | 458 MB | |
+| | Row by row | 598 ms | 640 MB | 17 MB | **-59%** |
+
 ### Takeaways
 
  * **Allocation savings are consistent across every scenario** — the streaming writer avoids the `MemoryStream` buffer and the SDK's package-management overhead, saving 11-50% depending on document size and shape.
