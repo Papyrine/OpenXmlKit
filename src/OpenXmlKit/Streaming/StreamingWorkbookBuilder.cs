@@ -57,6 +57,15 @@ public sealed class StreamingWorkbookBuilder(
     }
 
     /// <summary>
+    /// Writes a worksheet part as <see cref="AddWorksheet"/> does, without writing to the target
+    /// synchronously. Use it for a target that allows no synchronous writes, such as an ASP.NET
+    /// Core response body.
+    /// </summary>
+    /// <inheritdoc cref="OpenXmlPackageWriter.WritePartAsync" path="/remarks"/>
+    public Task AddWorksheetAsync(string name, Worksheet worksheet, Cancel cancel = default) =>
+        writer.WriteAsync(() => AddWorksheet(name, worksheet), cancel);
+
+    /// <summary>
     /// Writes <c>xl/workbook.xml</c> referencing every worksheet that was added.
     /// Called automatically by <see cref="Dispose"/>/<see cref="DisposeAsync"/>;
     /// no further <see cref="AddWorksheet"/> calls are allowed after this.
@@ -114,13 +123,13 @@ public sealed class StreamingWorkbookBuilder(
     }
 
     /// <summary>
-    /// Writes <c>xl/workbook.xml</c>, finalizes the package and flushes the last of it asynchronously.
+    /// Writes <c>xl/workbook.xml</c> and finalizes the package, without writing to the target synchronously.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
         try
         {
-            Finish();
+            await writer.WriteAsync(Finish, Cancel.None);
         }
         finally
         {

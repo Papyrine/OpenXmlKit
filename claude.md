@@ -154,13 +154,18 @@ written through it: its formatting lands at `Save`, by which time the package is
 - `OpenXmlPackageWriter` writes the zip through `ZipArchive` in `Create` mode, which emits data
   descriptors instead of seeking back. `[Content_Types].xml` and `_rels/.rels` go last, on dispose.
 - `BufferedWriteStream` sits between that and the target. `ZipArchive` only writes synchronously, so
-  the final flush in `DisposeAsync` is where the asynchronous half is. It overrides `WriteAsync` as
-  well as `Write`, because the base implementation falls back to the synchronous one.
+  the asynchronous methods set `Hold`, which grows the buffer rather than passing it on, and send
+  it with `PushAsync` afterwards. It overrides `WriteAsync` as well as `Write`, because the base
+  implementation falls back to the synchronous one.
+- **Its `Flush` does nothing, and has to.** `XmlWriter` and `ZipArchive` call it at the end of every
+  part, so passing it on was a synchronous write per part. ASP.NET Core refuses those, so not even
+  a one-paragraph document could be written to a response. `AsyncOnlyTargetTests` pins that.
 - The three builders allocate part URIs and ids. Workbook and presentation write their main part on
   dispose. **`StreamingWordDocumentBuilder.WriteDocument` is explicit**, because only the caller
   can write a body that refers to the header and footer ids the builder returned.
-- `WritePart` has no asynchronous version on purpose: serialising an element is synchronous, and
-  wrapping it in a `Task` would still block.
+- **An asynchronous method is asynchronous in its writes to the target, not in serialising**, which
+  the SDK only does synchronously. Each is its synchronous counterpart run through
+  `OpenXmlPackageWriter.WriteAsync`, so there is one implementation of each part.
 
 It is **left out of the `net48` build** (`Compile Remove` in the csproj), because it needs
 `ZipArchive.DisposeAsync`, which is .NET 10, and `Stream.DisposeAsync`, which .NET Framework never

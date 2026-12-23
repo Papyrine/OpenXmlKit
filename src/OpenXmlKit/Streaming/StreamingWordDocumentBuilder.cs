@@ -62,6 +62,13 @@ public sealed class StreamingWordDocumentBuilder(
     }
 
     /// <summary>
+    /// Does what <see cref="AddStyles"/> does, without writing to the target synchronously.
+    /// </summary>
+    /// <inheritdoc cref="OpenXmlPackageWriter.WritePartAsync" path="/remarks"/>
+    public Task<string> AddStylesAsync(W.Styles styles, Cancel cancel = default) =>
+        writer.WriteAsync(() => AddStyles(styles), cancel);
+
+    /// <summary>
     /// Writes <c>word/numbering.xml</c> and records the relationship from the
     /// main document to the numbering part. Can only be called once.
     /// </summary>
@@ -79,6 +86,13 @@ public sealed class StreamingWordDocumentBuilder(
     }
 
     /// <summary>
+    /// Does what <see cref="AddNumbering"/> does, without writing to the target synchronously.
+    /// </summary>
+    /// <inheritdoc cref="OpenXmlPackageWriter.WritePartAsync" path="/remarks"/>
+    public Task<string> AddNumberingAsync(W.Numbering numbering, Cancel cancel = default) =>
+        writer.WriteAsync(() => AddNumbering(numbering), cancel);
+
+    /// <summary>
     /// Writes a header part and returns the relationship id. The caller is
     /// responsible for referencing this id from a <c>HeaderReference</c> inside
     /// the document body's <c>SectionProperties</c>.
@@ -93,6 +107,13 @@ public sealed class StreamingWordDocumentBuilder(
     }
 
     /// <summary>
+    /// Does what <see cref="AddHeader"/> does, without writing to the target synchronously.
+    /// </summary>
+    /// <inheritdoc cref="OpenXmlPackageWriter.WritePartAsync" path="/remarks"/>
+    public Task<string> AddHeaderAsync(W.Header header, Cancel cancel = default) =>
+        writer.WriteAsync(() => AddHeader(header), cancel);
+
+    /// <summary>
     /// Writes a footer part and returns the relationship id. The caller is
     /// responsible for referencing this id from a <c>FooterReference</c> inside
     /// the document body's <c>SectionProperties</c>.
@@ -105,6 +126,13 @@ public sealed class StreamingWordDocumentBuilder(
         var file = "footer" + nextFooterIndex.ToString(CultureInfo.InvariantCulture) + ".xml";
         return AddSubPart("/word/" + file, file, footerContentType, footer, footerRelationshipType);
     }
+
+    /// <summary>
+    /// Does what <see cref="AddFooter"/> does, without writing to the target synchronously.
+    /// </summary>
+    /// <inheritdoc cref="OpenXmlPackageWriter.WritePartAsync" path="/remarks"/>
+    public Task<string> AddFooterAsync(W.Footer footer, Cancel cancel = default) =>
+        writer.WriteAsync(() => AddFooter(footer), cancel);
 
     /// <summary>
     /// Writes the main <c>word/document.xml</c>, wiring up all the relationships
@@ -123,13 +151,23 @@ public sealed class StreamingWordDocumentBuilder(
     }
 
     /// <summary>
+    /// Writes the main document as <see cref="WriteDocument"/> does, without writing to the target
+    /// synchronously. Use it for a target that allows no synchronous writes, such as an ASP.NET
+    /// Core response body.
+    /// </summary>
+    /// <inheritdoc cref="OpenXmlPackageWriter.WritePartAsync" path="/remarks"/>
+    public Task WriteDocumentAsync(W.Document document, Cancel cancel = default) =>
+        writer.WriteAsync(() => WriteDocument(document), cancel);
+
+    /// <summary>
     /// Finalizes the package. Does not write the main document: <see cref="WriteDocument"/> does.
     /// </summary>
     public void Dispose() =>
         writer.Dispose();
 
     /// <summary>
-    /// Finalizes the package and flushes the last of it asynchronously.
+    /// Finalizes the package, without writing to the target synchronously. Does not write the main
+    /// document: <see cref="WriteDocument"/> does.
     /// </summary>
     public ValueTask DisposeAsync() =>
         writer.DisposeAsync();

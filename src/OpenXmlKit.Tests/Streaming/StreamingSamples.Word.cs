@@ -130,14 +130,13 @@ public partial class StreamingSamples
         #region async-usage
         await using var writer = StreamingDocument.CreateWord(stream, leaveOpen: true);
 
-        writer.WritePart(
+        await writer.WritePartAsync(
             new("/word/document.xml", UriKind.Relative),
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
             new Document(new Body(new Paragraph(new Run(new Text("Streamed async!"))))));
 
-        // DisposeAsync (triggered by `await using`) asynchronously flushes
-        // the final buffer — including the ZIP central directory — so remote
-        // sinks like SQL BLOB streams don't block the thread on network I/O.
+        // DisposeAsync (triggered by `await using`) writes the rest of the
+        // package, including the ZIP central directory, asynchronously too.
         #endregion
     }
 
