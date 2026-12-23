@@ -179,6 +179,40 @@ The builder generates worksheet URIs (`/xl/worksheets/sheetN.xml`) and matching 
 
 Excel refuses a workbook with a name it does not allow, and says only that the file is corrupt, so `AddWorksheet` throws an `ArgumentException` for one. A name has to be 1 to 31 characters, without any of `: \ / ? * [ ]`, without an apostrophe at the start or end, and different from the other names by more than case. A workbook that is disposed without any worksheets gets an empty one called `Sheet1`, because Excel does not open a workbook with none.
 
+#### Large worksheets
+
+`AddWorksheet` and `AddWorksheetAsync` also take the rows separately, and write each one as it is enumerated. They never have to be in memory together, so a large worksheet takes no more memory than a small one:
+
+<!-- snippet: worksheet-from-rows -->
+<a id='snippet-worksheet-from-rows'></a>
+```cs
+await using var workbook = new StreamingWorkbookBuilder(stream, leaveOpen: true);
+
+await workbook.AddWorksheetAsync(
+    "Orders",
+    // Everything but the rows.
+    new(
+        new Columns(
+            new Column
+            {
+                Min = 1,
+                Max = 1,
+                Width = 30,
+                CustomWidth = true
+            }),
+        new AutoFilter
+        {
+            Reference = "A1:B1"
+        }),
+    ReadOrders());
+```
+<sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Spreadsheet.cs#L136-L156' title='Snippet source file'>snippet source</a> | <a href='#snippet-worksheet-from-rows' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`ReadOrders` returns an `IAsyncEnumerable<Row>`. The synchronous overload takes an `IEnumerable<Row>`. The worksheet is everything but the rows, such as column widths, merged cells and page setup, and each of those goes on the side of the rows the schema puts it. If the worksheet has rows of its own, they come first.
+
+If enumerating the rows throws, half a worksheet has been written, so the workbook is not completed. See [Finalization](#finalization).
+
 
 ### Word document
 
