@@ -141,7 +141,7 @@ public sealed class OpenXmlPackageWriter :
             }
         }
 
-        using var xmlWriter = XmlWriter.Create(entry.Stream, XmlSettings);
+        using var xmlWriter = new ElementWriter(entry.Stream);
 
         write(xmlWriter);
     }
@@ -211,7 +211,7 @@ public sealed class OpenXmlPackageWriter :
 
             try
             {
-                using (var xmlWriter = XmlWriter.Create(entry.Stream, XmlSettings))
+                using (var xmlWriter = new ElementWriter(entry.Stream))
                 {
                     start(xmlWriter);
 

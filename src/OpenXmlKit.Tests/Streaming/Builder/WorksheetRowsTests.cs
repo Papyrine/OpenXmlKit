@@ -55,6 +55,37 @@ public class WorksheetRowsTests
         await Assert.That(actual).IsEqualTo(expected);
     }
 
+    // Compared with the SDK's own save, since every way of adding a worksheet could be wrong alike.
+    [Test]
+    public async Task EmptyText()
+    {
+        static Row[] Rows() =>
+        [
+            new(
+                new Cell
+                {
+                    InlineString = new(new Text("")),
+                    DataType = CellValues.InlineString
+                })
+        ];
+
+        using var saved = new MemoryStream();
+        new Worksheet(new SheetData(Rows())).Save(saved);
+        var expected = Encoding.UTF8.GetString(saved.ToArray());
+
+        var whole = await WriteSheet(_ => _.AddWorksheet("Sheet", new(new SheetData(Rows()))));
+        var rows = await WriteSheet(_ => _.AddWorksheet("Sheet", new(), Rows()));
+        var rowsAsync = await WriteSheet(_ => _.AddWorksheetAsync("Sheet", new(), Rows().ToAsyncEnumerable()));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(expected).Contains("<x:t />");
+            await Assert.That(whole).IsEqualTo(expected);
+            await Assert.That(rows).IsEqualTo(expected);
+            await Assert.That(rowsAsync).IsEqualTo(expected);
+        }
+    }
+
     // Which cells to merge, and how far a filter reaches, is often known only from the rows. These used
     // to be left out of the file, with nothing to say so.
     [Test]
