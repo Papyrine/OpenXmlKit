@@ -456,6 +456,64 @@ public class OpenXmlPackageWriterTests
         await Assert.That(id).StartsWith("rId");
     }
 
+    // The factories add the main part as rId1, so the first id given out after that has to differ.
+    // A package that repeats one opens in neither the SDK nor Office.
+    [Test]
+    public async Task AddRelationship_AfterFactory_DoesNotReuseItsId()
+    {
+        using var stream = new MemoryStream();
+        await using (var writer = StreamingDocument.CreateWord(stream, leaveOpen: true))
+        {
+            var id = writer.AddRelationship(
+                new("/custom.xml", UriKind.Relative),
+                "http://example.com/custom");
+            await Assert.That(id).IsEqualTo("rId2");
+
+            writer.WritePart(
+                new("/word/document.xml", UriKind.Relative),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+                new Document(new Body()));
+            writer.CreatePart(new("/custom.xml", UriKind.Relative), "application/xml")
+                .Stream.Write("<custom/>"u8);
+        }
+
+        stream.Position = 0;
+        using var doc = WordprocessingDocument.Open(stream, false);
+        await Assert.That(doc.MainDocumentPart!.Document).IsNotNull();
+        await Assert.That(doc.GetPartById("rId2").Uri.OriginalString).IsEqualTo("/custom.xml");
+    }
+
+    [Test]
+    public async Task PartEntry_AddRelationship_SkipsIdsInUse()
+    {
+        using var stream = new MemoryStream();
+        await using var writer = new OpenXmlPackageWriter(stream);
+        using var entry = writer.CreatePart(new("/foo.xml", UriKind.Relative), "text/xml");
+
+        entry.AddRelationship(new("a.xml", UriKind.Relative), "type", id: "rId1");
+        entry.AddRelationship(new("b.xml", UriKind.Relative), "type", id: "rId3");
+        var first = entry.AddRelationship(new("c.xml", UriKind.Relative), "type");
+        var second = entry.AddRelationship(new("d.xml", UriKind.Relative), "type");
+
+        await Assert.That(first).IsEqualTo("rId2");
+        await Assert.That(second).IsEqualTo("rId4");
+    }
+
+    [Test]
+    public async Task AddRelationship_RepeatedId_Throws()
+    {
+        using var stream = new MemoryStream();
+        await using var writer = new OpenXmlPackageWriter(stream);
+        writer.AddRelationship(new("/a.xml", UriKind.Relative), "type", "same");
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            writer.AddRelationship(new("/b.xml", UriKind.Relative), "type", "same"));
+
+        using var entry = writer.CreatePart(new("/a.xml", UriKind.Relative), "text/xml");
+        entry.AddRelationship(new("c.xml", UriKind.Relative), "type", id: "same");
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            entry.AddRelationship(new("d.xml", UriKind.Relative), "type", id: "same"));
+    }
+
     [Test]
     public void PartEntry_AddRelationship_AfterDispose_Throws()
     {
