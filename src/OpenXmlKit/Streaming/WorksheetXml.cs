@@ -7,57 +7,130 @@ using DocumentFormat.OpenXml.Spreadsheet;
 /// The SDK writes an element and everything under it. <c>OpenXmlWriter</c> does take a start element
 /// on its own, but leaves out its namespace declarations and <c>mc:Ignorable</c>.
 /// </remarks>
-sealed class WorksheetXml
+sealed class WorksheetXml(Worksheet worksheet)
 {
-    List<OpenXmlElement> before;
-    List<OpenXmlElement> after;
-    Worksheet worksheet;
-    SheetData sheetData;
+    // What went ahead of the rows when they were started, to tell whether it has changed since.
+    string? head;
+    int rowCount;
 
-    public WorksheetXml(Worksheet worksheet)
+    /// <summary>
+    /// Everything up to where the rows go, other than any the worksheet already has.
+    /// </summary>
+    public void WriteStart(XmlWriter writer)
     {
-        this.worksheet = worksheet;
+        head = ReadHead();
+        rowCount = ExistingRows.Count;
+        WriteHead(writer);
+    }
 
+    /// <summary>
+    /// The rows the worksheet already has, which go before any others.
+    /// </summary>
+    public OpenXmlElementList ExistingRows => Split().Rows.ChildElements;
+
+    public void WriteExistingRows(XmlWriter writer) =>
+        WriteAll(writer, ExistingRows);
+
+    /// <summary>
+    /// Everything after the rows. It is looked at now rather than at the start, since what goes here,
+    /// such as merged cells, is often known only from the rows.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// Something ahead of the rows has changed since it was written.
+    /// </exception>
+    public void WriteEnd(XmlWriter writer)
+    {
+        if (ReadHead() != head ||
+            ExistingRows.Count != rowCount)
+        {
+            throw new InvalidOperationException("The worksheet was changed in a place that had already been written. What comes before the rows, such as the column widths, and any rows of the worksheet's own have to be in place before the first row is written. To work them out from the rows, use StreamingSpreadsheetDocument.StartWorksheet with holdRows.");
+        }
+
+        writer.WriteEndElement();
+        WriteAll(writer, Split().After);
+        writer.WriteEndElement();
+    }
+
+    /// <summary>
+    /// Only the start tags around the rows, to give rows that are written elsewhere the namespaces
+    /// they will have here.
+    /// </summary>
+    public void WriteStartTags(XmlWriter writer)
+    {
+        WriteStart(writer, worksheet);
+        WriteStart(writer, Split().Rows);
+    }
+
+    void WriteHead(XmlWriter writer)
+    {
+        var (before, rows, _) = Split();
+        WriteStart(writer, worksheet);
+        WriteAll(writer, before);
+        WriteStart(writer, rows);
+    }
+
+    // Only compared with itself, so it need not be xml. OuterXml creates a writer for each element it is
+    // asked for, which is a noticeable part of what saving a small workbook allocates.
+    string ReadHead()
+    {
+        var builder = new StringBuilder();
+        foreach (var (prefix, uri) in worksheet.NamespaceDeclarations)
+        {
+            builder.Append(prefix).Append('=').Append(uri).Append('\n');
+        }
+
+        AppendAttributes(builder, worksheet);
+        foreach (var element in Split().Before)
+        {
+            Append(builder, element);
+        }
+
+        return builder.ToString();
+    }
+
+    static void Append(StringBuilder builder, OpenXmlElement element)
+    {
+        builder.Append('<').Append(element.LocalName);
+        AppendAttributes(builder, element);
+        if (element.HasChildren)
+        {
+            foreach (var child in element.ChildElements)
+            {
+                Append(builder, child);
+            }
+        }
+        else
+        {
+            builder.Append(element.InnerText);
+        }
+
+        builder.Append('>');
+    }
+
+    static void AppendAttributes(StringBuilder builder, OpenXmlElement element)
+    {
+        foreach (var attribute in element.GetAttributes())
+        {
+            builder.Append(' ').Append(attribute.NamespaceUri).Append(attribute.LocalName).Append('=').Append(attribute.Value);
+        }
+    }
+
+    (List<OpenXmlElement> Before, SheetData Rows, List<OpenXmlElement> After) Split()
+    {
         var children = worksheet.ChildElements.ToList();
         var index = children.FindIndex(_ => _ is SheetData);
         if (index >= 0)
         {
-            before = children[..index];
-            sheetData = (SheetData) children[index];
-            after = children[(index + 1)..];
-            return;
+            return (children[..index], (SheetData) children[index], children[(index + 1)..]);
         }
 
         index = children.FindLastIndex(GoesBeforeRows) + 1;
-        before = children[..index];
-        sheetData = new();
-        after = children[index..];
+        return (children[..index], new(), children[index..]);
     }
 
     // The part of CT_Worksheet that comes before sheetData. Everything else in it comes after.
     static bool GoesBeforeRows(OpenXmlElement element) =>
         element is SheetProperties or SheetDimension or SheetViews or SheetFormatProperties or Columns;
-
-    /// <summary>
-    /// Everything up to where the rows go, including any rows the worksheet already has.
-    /// </summary>
-    public void WriteStart(XmlWriter writer)
-    {
-        WriteStart(writer, worksheet);
-        WriteAll(writer, before);
-        WriteStart(writer, sheetData);
-        WriteAll(writer, sheetData.ChildElements);
-    }
-
-    /// <summary>
-    /// Everything after the rows.
-    /// </summary>
-    public void WriteEnd(XmlWriter writer)
-    {
-        writer.WriteEndElement();
-        WriteAll(writer, after);
-        writer.WriteEndElement();
-    }
 
     static void WriteAll(XmlWriter writer, IEnumerable<OpenXmlElement> elements)
     {

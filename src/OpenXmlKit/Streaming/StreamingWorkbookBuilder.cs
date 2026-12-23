@@ -20,6 +20,10 @@ namespace OpenXmlKit.Streaming;
 /// Excel does not open a workbook with no worksheets, so one that is finished without any gets a
 /// single empty worksheet.
 /// </para>
+/// <para>
+/// It writes worksheets and nothing else, so it cannot format a date or a number. Use
+/// <see cref="StreamingSpreadsheetDocument"/> for a workbook with styles or any other part.
+/// </para>
 /// </remarks>
 /// <inheritdoc cref="OpenXmlPackageWriter(Stream, bool, int, CompressionLevel)"/>
 public sealed class StreamingWorkbookBuilder(
@@ -65,6 +69,8 @@ public sealed class StreamingWorkbookBuilder(
     /// <param name="worksheet">
     /// Everything but the rows, such as column widths, merged cells and page setup. Rows it does have
     /// are written before <paramref name="rows"/>.
+    /// What goes after the rows, such as merged cells, can be added while they are being enumerated. What
+    /// goes before them, such as column widths, cannot be changed by then.
     /// </param>
     /// <param name="rows">The rows, in order. Each is finished with once the next is asked for.</param>
     /// <exception cref="ArgumentException">Excel would not open a workbook with this name in it.</exception>
@@ -77,6 +83,7 @@ public sealed class StreamingWorkbookBuilder(
             _ =>
             {
                 xml.WriteStart(_);
+                xml.WriteExistingRows(_);
                 foreach (var row in rows)
                 {
                     row.WriteTo(_);
@@ -109,7 +116,11 @@ public sealed class StreamingWorkbookBuilder(
         return writer.WriteXmlPartAsync(
             Register(name),
             worksheetContentType,
-            xml.WriteStart,
+            _ =>
+            {
+                xml.WriteStart(_);
+                xml.WriteExistingRows(_);
+            },
             rows,
             xml.WriteEnd,
             cancel);

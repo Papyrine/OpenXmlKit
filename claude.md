@@ -181,6 +181,22 @@ written through it: its formatting lands at `Save`, by which time the package is
 - `AddWorksheet` with rows writes the root element and `sheetData` itself (`WorksheetXml`), because the
   SDK only writes an element whole. `WorksheetRowsTests` compares it with the SDK writing the same
   rows in the tree. The asynchronous one keeps `Hold` on throughout and pushes between rows.
+- **`WorksheetXml` reads what goes after the rows once they are written, and throws if what went before
+  them has changed.** It used to list both before the first row, so a filter or merged cells added while
+  the rows were being enumerated were left out of the file with nothing to say so. The check compares a
+  description of the elements rather than their `OuterXml`, which creates an `XmlWriter` for each one and
+  added 70 KB to the 600 KB that saving a small workbook allocates.
+- `StreamingSpreadsheetDocument` is an ordinary `SpreadsheetDocument` in memory whose worksheets are
+  written to the target row by row, with the rest of its package copied in at the end. It was made for
+  Excelsior, which had its own. The builder writes only worksheets, and adding styles, defined names,
+  comments and the rest to it one at a time would be a worse version of the SDK. So a new kind of part
+  needs nothing done here.
+- **Its `CompleteAsync` finishes the file and its dispose does not**, unlike the builders. A caller's
+  exception looks the same as a normal dispose, and by then rows have been written that make no sense
+  without the ones that never came. The document is created with `autoSave` off, or disposing it would
+  save it, which can throw over the exception already on its way.
+- **Rows that are held are written after the start tags of their worksheet, which are then dropped.** The
+  namespaces have to be in scope or every row would declare them.
 
 It is **left out of the `net48` build** (`Compile Remove` in the csproj), because it needs
 `ZipArchive.DisposeAsync`, which is .NET 10, and `Stream.DisposeAsync`, which .NET Framework never
