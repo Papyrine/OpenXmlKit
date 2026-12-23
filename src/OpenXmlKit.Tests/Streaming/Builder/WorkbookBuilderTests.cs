@@ -15,7 +15,7 @@ public class WorkbookBuilderTests
                     new SheetData(
                         new Row(
                             new Cell {
-                                CellValue = new("Q1"),
+                                InlineString = new(new Text("Q1")),
                                 DataType = CellValues.InlineString },
                             new Cell {
                                 CellValue = new("1000"),
@@ -28,7 +28,7 @@ public class WorkbookBuilderTests
                         new Row(
                             new Cell
                             {
-                                CellValue = new("Rent"), DataType = CellValues.InlineString
+                                InlineString = new(new Text("Rent")), DataType = CellValues.InlineString
                             },
                             new Cell
                             {
