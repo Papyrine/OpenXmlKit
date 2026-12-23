@@ -449,7 +449,7 @@ await writer.WritePartAsync(
 
 The builders have the same: `AddWorksheetAsync`, `AddSlideAsync`, and an async version of each method of `StreamingWordDocumentBuilder`.
 
-Internally the writer wraps the target stream in a buffer (default 80 KB), which batches many small deflate writes into a few larger ones. The synchronous methods write to the target each time it fills. The async methods let it grow until the part is complete and then send it with `Stream.WriteAsync`, in writes of the buffer size, so a part is held in memory in its compressed form while it is being written.
+Internally the writer wraps the target stream in a buffer (default 80 KB, rented from the shared array pool), which batches many small deflate writes into a few larger ones. The synchronous methods write to the target each time it fills. The async methods let it grow until the part is complete and then send it with `Stream.WriteAsync`, in writes of the buffer size, so a part is held in memory in its compressed form while it is being written.
 
 The buffer size is configurable per writer. Pick a size matching your sink's preferred chunk size (SQL Server Large Value streams, Azure Blob block size, etc.):
 

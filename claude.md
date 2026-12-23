@@ -157,6 +157,9 @@ written through it: its formatting lands at `Save`, by which time the package is
   the asynchronous methods set `Hold`, which grows the buffer rather than passing it on, and send
   it with `PushAsync` afterwards. It overrides `WriteAsync` as well as `Write`, because the base
   implementation falls back to the synchronous one.
+- Its array is rented from `ArrayPool<byte>.Shared` and **is not returned after a failure**, because a
+  cancelled write can still be reading it. The pool rounds the length up, so the buffer is emptied
+  at the size asked for and not at the length of the array.
 - **Its `Flush` does nothing, and has to.** `XmlWriter` and `ZipArchive` call it at the end of every
   part, so passing it on was a synchronous write per part. ASP.NET Core refuses those, so not even
   a one-paragraph document could be written to a response. `AsyncOnlyTargetTests` pins that.
