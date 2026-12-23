@@ -87,7 +87,7 @@ public partial class StreamingSamples
                     new Row(
                         new Cell
                         {
-                            CellValue = new("Q1"),
+                            InlineString = new(new Text("Q1")),
                             DataType = CellValues.InlineString
                         },
                         new Cell
@@ -98,7 +98,7 @@ public partial class StreamingSamples
                     new Row(
                         new Cell
                         {
-                            CellValue = new("Q2"),
+                            InlineString = new(new Text("Q2")),
                             DataType = CellValues.InlineString
                         },
                         new Cell
@@ -114,7 +114,7 @@ public partial class StreamingSamples
                     new Row(
                         new Cell
                         {
-                            CellValue = new("Rent"),
+                            InlineString = new(new Text("Rent")),
                             DataType = CellValues.InlineString
                         },
                         new Cell

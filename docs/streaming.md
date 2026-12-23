@@ -132,7 +132,7 @@ workbook.AddWorksheet(
             new Row(
                 new Cell
                 {
-                    CellValue = new("Q1"),
+                    InlineString = new(new Text("Q1")),
                     DataType = CellValues.InlineString
                 },
                 new Cell
@@ -143,7 +143,7 @@ workbook.AddWorksheet(
             new Row(
                 new Cell
                 {
-                    CellValue = new("Q2"),
+                    InlineString = new(new Text("Q2")),
                     DataType = CellValues.InlineString
                 },
                 new Cell
@@ -159,7 +159,7 @@ workbook.AddWorksheet(
             new Row(
                 new Cell
                 {
-                    CellValue = new("Rent"),
+                    InlineString = new(new Text("Rent")),
                     DataType = CellValues.InlineString
                 },
                 new Cell
@@ -173,6 +173,8 @@ workbook.AddWorksheet(
 ```
 <sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Spreadsheet.cs#L80-L128' title='Snippet source file'>snippet source</a> | <a href='#snippet-workbook-builder' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+The text of an inline string goes in `InlineString`. Excel shows the cell as blank when it is in `CellValue`.
 
 The builder generates worksheet URIs (`/xl/worksheets/sheetN.xml`) and matching `rIdN` relationship ids automatically. `DisposeAsync` writes `xl/workbook.xml` referencing every worksheet that was added, in the order they were added.
 
