@@ -28,11 +28,10 @@ public sealed class OpenXmlPackageWriter :
     ZipArchive archive;
     CompressionLevel compressionLevel;
     List<(Uri PartUri, string ContentType)> contentTypes = [];
-    List<PartRelationship> relationships = [];
+    RelationshipList relationships = new();
     HashSet<string> writtenParts = new(StringComparer.OrdinalIgnoreCase);
     OpenXmlPartEntry? currentEntry;
     bool finished;
-    int nextRelationshipId;
 
     /// <summary>
     /// Creates a writer targeting the given stream. The stream need not be seekable.
@@ -72,14 +71,16 @@ public sealed class OpenXmlPackageWriter :
     /// <summary>
     /// Adds a package-level relationship (written to _rels/.rels on finalization).
     /// </summary>
+    /// <returns>
+    /// The relationship id: <paramref name="id"/> when one is given, and otherwise the next
+    /// <c>rId{n}</c> not in use.
+    /// </returns>
+    /// <exception cref="ArgumentException">The package already has a relationship with this id.</exception>
     public string AddRelationship(Uri partUri, string relationshipType, string? id = null)
     {
         ThrowIfFinished();
 
-        id ??= "rId" + (++nextRelationshipId).ToString(CultureInfo.InvariantCulture);
-
-        relationships.Add(new(partUri, relationshipType, id));
-        return id;
+        return relationships.Add(partUri, relationshipType, TargetMode.Internal, id);
     }
 
     /// <summary>
@@ -206,14 +207,14 @@ public sealed class OpenXmlPackageWriter :
 
     void WritePackageRelationships()
     {
-        if (relationships.Count == 0)
+        if (relationships.Items.Count == 0)
         {
             return;
         }
 
         var entry = archive.CreateEntry("_rels/.rels", compressionLevel);
         using var stream = entry.Open();
-        WriteRelationshipsXml(stream, relationships);
+        WriteRelationshipsXml(stream, relationships.Items);
     }
 
     internal static void WriteRelationshipsXml(Stream stream, List<PartRelationship> relationships)

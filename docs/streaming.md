@@ -78,7 +78,7 @@ using var presentation = StreamingDocument.CreatePresentation(stream, leaveOpen:
 
 | Method | Description |
 |---|---|
-| `AddRelationship(partUri, relationshipType, id?)` | Adds a package-level relationship (written to `_rels/.rels`) |
+| `AddRelationship(partUri, relationshipType, id?)` | Adds a package-level relationship (written to `_rels/.rels`). Without an id it gets the next `rId{n}` not in use; an id already in use throws |
 | `CreatePart(partUri, contentType)` | Creates a part and returns an `OpenXmlPartEntry` for streaming writes |
 | `WritePart(partUri, contentType, rootElement, relationships?)` | One-shot: writes an element tree as a complete part |
 | `FlushAsync(cancellationToken?)` | Asynchronously flushes the internal write buffer to the target stream |

@@ -10,9 +10,8 @@ public sealed class OpenXmlPartEntry : IDisposable
     CompressionLevel compressionLevel;
     Uri partUri;
     Stream stream;
-    List<PartRelationship>? relationships;
+    RelationshipList? relationships;
     bool disposed;
-    int nextRelationshipId;
 
     internal OpenXmlPartEntry(ZipArchive archive, Uri partUri, Stream stream, CompressionLevel compressionLevel)
     {
@@ -37,16 +36,17 @@ public sealed class OpenXmlPartEntry : IDisposable
     /// <summary>
     /// Adds a relationship for this part.
     /// </summary>
+    /// <returns>
+    /// The relationship id: <paramref name="id"/> when one is given, and otherwise the next
+    /// <c>rId{n}</c> not in use.
+    /// </returns>
+    /// <exception cref="ArgumentException">The part already has a relationship with this id.</exception>
     public string AddRelationship(Uri targetUri, string relationshipType, TargetMode targetMode = TargetMode.Internal, string? id = null)
     {
         ThrowIfDisposed();
 
-        relationships ??= [];
-
-        id ??= "rId" + (++nextRelationshipId).ToString(CultureInfo.InvariantCulture);
-
-        relationships.Add(new(targetUri, relationshipType, id, targetMode));
-        return id;
+        relationships ??= new();
+        return relationships.Add(targetUri, relationshipType, targetMode, id);
     }
 
     /// <summary>
@@ -62,8 +62,7 @@ public sealed class OpenXmlPartEntry : IDisposable
         disposed = true;
         stream.Dispose();
 
-        if (relationships is not null &&
-            relationships.Count > 0)
+        if (relationships is not null)
         {
             WriteRelationships();
         }
@@ -75,7 +74,7 @@ public sealed class OpenXmlPartEntry : IDisposable
 
         var relsEntry = archive.CreateEntry(relsPath, compressionLevel);
         using var relsStream = relsEntry.Open();
-        OpenXmlPackageWriter.WriteRelationshipsXml(relsStream, relationships!);
+        OpenXmlPackageWriter.WriteRelationshipsXml(relsStream, relationships!.Items);
     }
 
     string GetRelsPath()
