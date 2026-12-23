@@ -151,6 +151,9 @@ part once and never returns to it, so none of the rules above about deferred for
 apply, and it takes SDK elements rather than this library's wrappers. A `Document` cannot be
 written through it: its formatting lands at `Save`, by which time the package is already in memory.
 
+- **A slide layout has to have a relationship back to its slide master.** The SDK does not add it, and
+  neither it nor its validator misses it, but PowerPoint calls the file corrupt. Every pptx snapshot
+  was one it refused until `PresentationAssert` was added.
 - `OpenXmlPackageWriter` writes the zip through `ZipArchive` in `Create` mode, which emits data
   descriptors instead of seeking back. `[Content_Types].xml` and `_rels/.rels` go last, on dispose.
 - `BufferedWriteStream` sits between that and the target. `ZipArchive` only writes synchronously, so

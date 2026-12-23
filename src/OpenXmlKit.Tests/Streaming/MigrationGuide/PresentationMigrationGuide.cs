@@ -26,8 +26,11 @@ public class PresentationMigrationGuide
             var themePart = slideMasterPart.AddNewPart<ThemePart>();
             themePart.Theme = BuildTheme();
 
-            var slideLayoutPart = slideMasterPart.AddNewPart<SlideLayoutPart>();
+            // The slide master's SlideLayoutId refers to the layout by this id.
+            var slideLayoutPart = slideMasterPart.AddNewPart<SlideLayoutPart>("rId2");
             slideLayoutPart.SlideLayout = BuildSlideLayout();
+            // The one link the SDK leaves out. Without it PowerPoint calls the file corrupt.
+            slideLayoutPart.AddPart(slideMasterPart);
 
             // Slide 1 — title slide referencing the layout.
             var slidePart = presentationPart.AddNewPart<SlidePart>();
@@ -63,7 +66,7 @@ public class PresentationMigrationGuide
         }
 #endregion
 
-        stream.Position = 0;
+        await PresentationAssert.LinksResolve(stream);
         await Verify(stream, extension: "pptx");
     }
 
@@ -81,11 +84,18 @@ public class PresentationMigrationGuide
                 "application/vnd.openxmlformats-officedocument.theme+xml",
                 BuildTheme());
 
-            // Slide layout — referenced from the slide master AND each slide.
+            // Slide layout — referenced from the slide master AND each slide, and
+            // points back at the slide master. PowerPoint needs both directions.
             writer.WritePart(
                 new("/ppt/slideLayouts/slideLayout1.xml", UriKind.Relative),
                 "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml",
-                BuildSlideLayout());
+                BuildSlideLayout(),
+                [
+                    new(
+                        new("../slideMasters/slideMaster1.xml", UriKind.Relative),
+                        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+                        id: "rId1"),
+                ]);
 
             // Slide master — references the theme and the layout.
             writer.WritePart(
@@ -155,7 +165,7 @@ public class PresentationMigrationGuide
         }
 #endregion
 
-        stream.Position = 0;
+        await PresentationAssert.LinksResolve(stream);
         await Verify(stream, extension: "pptx");
     }
 
@@ -174,7 +184,7 @@ public class PresentationMigrationGuide
         }
         #endregion
 
-        stream.Position = 0;
+        await PresentationAssert.LinksResolve(stream);
         await Verify(stream, extension: "pptx");
     }
 
