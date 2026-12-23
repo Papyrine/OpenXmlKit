@@ -538,6 +538,8 @@ await using var workbook = new StreamingWorkbookBuilder(
 
 `Dispose`/`DisposeAsync` finalizes the package: writes `_rels/.rels`, writes `[Content_Types].xml`, disposes the underlying `ZipArchive` (which emits the ZIP central directory), and — on the async path — flushes the remaining buffered bytes to the target via `WriteAsync`.
 
+When a part cannot be written, or the target refuses a write, there is no package left to finalize. The writer then writes nothing more, refuses further parts, and on dispose only closes the target (unless `leaveOpen` is set). The exception that caused it is the one the caller sees. What reached the target before that has no central directory, so nothing will open it as a complete document. Cancelling `FlushAsync` counts as such a failure, since there is no knowing how much of the buffer was taken.
+
 
 ## Migration guide
 
