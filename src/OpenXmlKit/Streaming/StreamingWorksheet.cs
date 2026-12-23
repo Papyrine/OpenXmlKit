@@ -144,7 +144,7 @@ public sealed class StreamingWorksheet
     async Task Start(Cancel cancel)
     {
         entry = document.OpenEntry(Uri);
-        writer = XmlWriter.Create(entry, OpenXmlPackageWriter.XmlSettings);
+        writer = new ElementWriter(entry);
         xml.WriteStart(writer);
         foreach (var row in xml.ExistingRows)
         {

@@ -178,6 +178,10 @@ written through it: its formatting lands at `Save`, by which time the package is
 - **An asynchronous method is asynchronous in its writes to the target, not in serialising**, which
   the SDK only does synchronously. Each is its synchronous counterpart run through
   `OpenXmlPackageWriter.WriteAsync`, so there is one implementation of each part.
+- **Elements are written through `ElementWriter`, not a plain `XmlWriter`.** The SDK writes empty text as
+  an empty string, which makes an `XmlWriter` write `<t></t>`. Its own save uses an internal writer that
+  drops the empty string and so writes `<t />`. `ElementWriter` does the same, so that a streamed part
+  is the one the SDK would have saved.
 - `AddWorksheet` with rows writes the root element and `sheetData` itself (`WorksheetXml`), because the
   SDK only writes an element whole. `WorksheetRowsTests` compares it with the SDK writing the same
   rows in the tree. The asynchronous one keeps `Hold` on throughout and pushes between rows.

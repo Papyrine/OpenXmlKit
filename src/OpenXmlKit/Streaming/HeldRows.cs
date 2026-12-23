@@ -19,7 +19,7 @@ sealed class HeldRows : IDisposable
     public HeldRows(WorksheetXml worksheet)
     {
         deflate = new(compressed, CompressionLevel.Fastest, leaveOpen: true);
-        writer = XmlWriter.Create(pending, OpenXmlPackageWriter.XmlSettings);
+        writer = new ElementWriter(pending);
 
         // Written so that the namespaces are in scope, or every row would declare them, and then
         // dropped. The worksheet has its own.
