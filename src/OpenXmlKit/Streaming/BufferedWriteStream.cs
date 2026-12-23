@@ -38,6 +38,11 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
     /// </summary>
     public bool Hold { get; set; }
 
+    /// <summary>
+    /// Whether there is a whole buffer for <see cref="PushAsync"/> to send.
+    /// </summary>
+    public bool IsFull => count >= limit;
+
     public override bool CanRead => false;
     public override bool CanSeek => false;
     public override bool CanWrite => true;

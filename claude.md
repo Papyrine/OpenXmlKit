@@ -178,6 +178,9 @@ written through it: its formatting lands at `Save`, by which time the package is
 - **An asynchronous method is asynchronous in its writes to the target, not in serialising**, which
   the SDK only does synchronously. Each is its synchronous counterpart run through
   `OpenXmlPackageWriter.WriteAsync`, so there is one implementation of each part.
+- `AddWorksheet` with rows writes the root element and `sheetData` itself (`WorksheetXml`), because the
+  SDK only writes an element whole. `WorksheetRowsTests` compares it with the SDK writing the same
+  rows in the tree. The asynchronous one keeps `Hold` on throughout and pushes between rows.
 
 It is **left out of the `net48` build** (`Compile Remove` in the csproj), because it needs
 `ZipArchive.DisposeAsync`, which is .NET 10, and `Stream.DisposeAsync`, which .NET Framework never

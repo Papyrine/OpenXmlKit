@@ -1,5 +1,6 @@
 using System.Buffers;
 using DocumentFormat.OpenXml.Spreadsheet;
+using Row = DocumentFormat.OpenXml.Spreadsheet.Row;
 
 namespace OpenXmlKit.Streaming;
 
@@ -12,7 +13,7 @@ namespace OpenXmlKit.Streaming;
 /// </summary>
 /// <remarks>
 /// Worksheets are streamed directly to the target when you add them. The only
-/// thing held in memory between <see cref="AddWorksheet"/> calls is a small list
+/// thing held in memory between <see cref="AddWorksheet(string, Worksheet)"/> calls is a small list
 /// of <c>(name, uri, relationship id)</c> tuples — one per worksheet — so the
 /// builder inherits the streaming behaviour of <see cref="OpenXmlPackageWriter"/>.
 /// <para>
@@ -52,37 +53,85 @@ public sealed class StreamingWorkbookBuilder(
     /// </param>
     /// <param name="worksheet">Worksheet content (the DOM element you would otherwise assign to <c>WorksheetPart.Worksheet</c>).</param>
     /// <exception cref="ArgumentException">Excel would not open a workbook with this name in it.</exception>
-    public void AddWorksheet(string name, Worksheet worksheet)
+    public void AddWorksheet(string name, Worksheet worksheet) =>
+        writer.WritePart(Register(name), worksheetContentType, worksheet);
+
+    /// <summary>
+    /// Writes a worksheet part as <see cref="AddWorksheet(string, Worksheet)"/> does, with rows that
+    /// are written as they are enumerated. They never have to be in memory together, so a large
+    /// worksheet takes no more memory than a small one.
+    /// </summary>
+    /// <param name="name"><inheritdoc cref="AddWorksheet(string, Worksheet)" path="/param[@name='name']"/></param>
+    /// <param name="worksheet">
+    /// Everything but the rows, such as column widths, merged cells and page setup. Rows it does have
+    /// are written before <paramref name="rows"/>.
+    /// </param>
+    /// <param name="rows">The rows, in order. Each is finished with once the next is asked for.</param>
+    /// <exception cref="ArgumentException">Excel would not open a workbook with this name in it.</exception>
+    public void AddWorksheet(string name, Worksheet worksheet, IEnumerable<Row> rows)
     {
-        ThrowIfFinished();
-        AddName(name);
-
-        var index = worksheets.Count + 1;
-        var fileName = "sheet" + index.ToString(CultureInfo.InvariantCulture) + ".xml";
-        var partUri = "/xl/worksheets/" + fileName;
-        var relationshipId = "rId" + index.ToString(CultureInfo.InvariantCulture);
-
-        writer.WritePart(
-            new(partUri, UriKind.Relative),
+        var xml = new WorksheetXml(worksheet);
+        writer.WriteXmlPart(
+            Register(name),
             worksheetContentType,
-            worksheet);
+            _ =>
+            {
+                xml.WriteStart(_);
+                foreach (var row in rows)
+                {
+                    row.WriteTo(_);
+                }
 
-        worksheets.Add((name, "worksheets/" + fileName, relationshipId));
+                xml.WriteEnd(_);
+            });
     }
 
     /// <summary>
-    /// Writes a worksheet part as <see cref="AddWorksheet"/> does, without writing to the target
-    /// synchronously. Use it for a target that allows no synchronous writes, such as an ASP.NET
-    /// Core response body.
+    /// Writes a worksheet part as <see cref="AddWorksheet(string, Worksheet)"/> does, without writing
+    /// to the target synchronously. Use it for a target that allows no synchronous writes, such as an
+    /// ASP.NET Core response body.
     /// </summary>
     /// <inheritdoc cref="OpenXmlPackageWriter.WritePartAsync" path="/remarks"/>
     public Task AddWorksheetAsync(string name, Worksheet worksheet, Cancel cancel = default) =>
         writer.WriteAsync(() => AddWorksheet(name, worksheet), cancel);
 
     /// <summary>
+    /// Writes a worksheet part as <see cref="AddWorksheet(string, Worksheet, IEnumerable{Row})"/>
+    /// does, without writing to the target synchronously. What has been written is sent as the rows
+    /// arrive, so the compressed part does not have to be in memory either.
+    /// </summary>
+    /// <inheritdoc cref="AddWorksheet(string, Worksheet, IEnumerable{Row})"/>
+    public async Task AddWorksheetAsync(string name, Worksheet worksheet, IAsyncEnumerable<Row> rows, Cancel cancel = default)
+    {
+        cancel.ThrowIfCancellationRequested();
+
+        var xml = new WorksheetXml(worksheet);
+        await writer.WriteXmlPartAsync(
+            Register(name),
+            worksheetContentType,
+            xml.WriteStart,
+            rows,
+            xml.WriteEnd,
+            cancel);
+    }
+
+    // Before the part is written. It is not written at all if the name is refused, and if it fails
+    // there is no workbook to list it in.
+    Uri Register(string name)
+    {
+        ThrowIfFinished();
+        AddName(name);
+
+        var index = (worksheets.Count + 1).ToString(CultureInfo.InvariantCulture);
+        var target = "worksheets/sheet" + index + ".xml";
+        worksheets.Add((name, target, "rId" + index));
+        return new("/xl/" + target, UriKind.Relative);
+    }
+
+    /// <summary>
     /// Writes <c>xl/workbook.xml</c> referencing every worksheet that was added.
     /// Called automatically by <see cref="Dispose"/>/<see cref="DisposeAsync"/>;
-    /// no further <see cref="AddWorksheet"/> calls are allowed after this.
+    /// no further <see cref="AddWorksheet(string, Worksheet)"/> calls are allowed after this.
     /// </summary>
     void Finish()
     {

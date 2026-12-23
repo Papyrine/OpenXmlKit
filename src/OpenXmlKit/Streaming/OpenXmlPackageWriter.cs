@@ -112,13 +112,16 @@ public sealed class OpenXmlPackageWriter :
     /// Creates a new part, writes the given element tree as its content,
     /// and closes the part in one call.
     /// </summary>
-    public void WritePart(Uri partUri, string contentType, OpenXmlElement rootElement, IEnumerable<PartRelationship>? relationships = null)
+    public void WritePart(Uri partUri, string contentType, OpenXmlElement rootElement, IEnumerable<PartRelationship>? relationships = null) =>
+        WriteXmlPart(partUri, contentType, rootElement.WriteTo, relationships);
+
+    internal void WriteXmlPart(Uri partUri, string contentType, Action<XmlWriter> write, IEnumerable<PartRelationship>? relationships = null)
     {
         using var entry = CreatePart(partUri, contentType);
 
         try
         {
-            WriteContent(entry, rootElement, relationships);
+            WriteContent(entry, write, relationships);
             entry.Dispose();
         }
         catch
@@ -128,7 +131,7 @@ public sealed class OpenXmlPackageWriter :
         }
     }
 
-    static void WriteContent(OpenXmlPartEntry entry, OpenXmlElement rootElement, IEnumerable<PartRelationship>? relationships)
+    static void WriteContent(OpenXmlPartEntry entry, Action<XmlWriter> write, IEnumerable<PartRelationship>? relationships)
     {
         if (relationships is not null)
         {
@@ -140,7 +143,7 @@ public sealed class OpenXmlPackageWriter :
 
         using var xmlWriter = XmlWriter.Create(entry.Stream, xmlSettings);
 
-        rootElement.WriteTo(xmlWriter);
+        write(xmlWriter);
     }
 
     /// <summary>
@@ -187,6 +190,59 @@ public sealed class OpenXmlPackageWriter :
                 return true;
             },
             cancel);
+
+    /// <summary>
+    /// Writes a part whose children are written as they arrive, sending what has built up as it goes,
+    /// so neither the children nor the compressed part have to be in memory at once.
+    /// </summary>
+    internal async Task WriteXmlPartAsync(
+        Uri partUri,
+        string contentType,
+        Action<XmlWriter> start,
+        IAsyncEnumerable<OpenXmlElement> children,
+        Action<XmlWriter> end,
+        Cancel cancel)
+    {
+        // Held throughout, since closing the part before it also writes.
+        output.Hold = true;
+        try
+        {
+            using var entry = CreatePart(partUri, contentType);
+
+            try
+            {
+                using (var xmlWriter = XmlWriter.Create(entry.Stream, xmlSettings))
+                {
+                    start(xmlWriter);
+
+                    await foreach (var child in children.WithCancellation(cancel))
+                    {
+                        child.WriteTo(xmlWriter);
+
+                        if (output.IsFull)
+                        {
+                            await output.PushAsync(cancel);
+                        }
+                    }
+
+                    end(xmlWriter);
+                }
+
+                entry.Dispose();
+            }
+            catch
+            {
+                output.HasFailed = true;
+                throw;
+            }
+        }
+        finally
+        {
+            output.Hold = false;
+        }
+
+        await output.PushAsync(cancel);
+    }
 
     /// <summary>
     /// Writes _rels/.rels and [Content_Types].xml into the ZIP. Called by

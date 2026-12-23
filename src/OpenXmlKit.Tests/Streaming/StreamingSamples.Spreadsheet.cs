@@ -127,4 +127,48 @@ public partial class StreamingSamples
         // referencing both sheets — no manual rId wiring.
         #endregion
     }
+
+    [Test]
+    public async Task WorksheetFromRows()
+    {
+        using var stream = new MemoryStream();
+
+        #region worksheet-from-rows
+        await using var workbook = new StreamingWorkbookBuilder(stream, leaveOpen: true);
+
+        await workbook.AddWorksheetAsync(
+            "Orders",
+            // Everything but the rows.
+            new(
+                new Columns(
+                    new Column
+                    {
+                        Min = 1,
+                        Max = 1,
+                        Width = 30,
+                        CustomWidth = true
+                    }),
+                new AutoFilter
+                {
+                    Reference = "A1:B1"
+                }),
+            ReadOrders());
+        #endregion
+    }
+
+    static async IAsyncEnumerable<Row> ReadOrders()
+    {
+        await Task.Yield();
+        yield return new(
+            new Cell
+            {
+                InlineString = new(new Text("Rent")),
+                DataType = CellValues.InlineString
+            },
+            new Cell
+            {
+                CellValue = new("500"),
+                DataType = CellValues.Number
+            });
+    }
 }
