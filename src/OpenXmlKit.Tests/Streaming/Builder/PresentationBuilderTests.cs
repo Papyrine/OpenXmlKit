@@ -25,7 +25,7 @@ public class PresentationBuilderTests
             await Assert.That(doc.PresentationPart.SlideMasterParts.Count()).IsEqualTo(1);
         }
 
-        stream.Position = 0;
+        await PresentationAssert.LinksResolve(stream);
         await Verify(stream, extension: "pptx");
     }
 
@@ -42,6 +42,7 @@ public class PresentationBuilderTests
         stream.Position = 0;
         using var doc = PresentationDocument.Open(stream, false);
         await Assert.That(doc.PresentationPart!.Presentation).IsNotNull();
+        await PresentationAssert.LinksResolve(stream);
     }
 
     [Test]

@@ -159,6 +159,9 @@ written through it: its formatting lands at `Save`, by which time the package is
 - The three builders allocate part URIs and ids. Workbook and presentation write their main part on
   dispose. **`StreamingWordDocumentBuilder.WriteDocument` is explicit**, because only the caller
   can write a body that refers to the header and footer ids the builder returned.
+- **A slide layout has to have a relationship back to its slide master.** The SDK does not add it, and
+  neither it nor its validator misses it, but PowerPoint calls the file corrupt. Every pptx snapshot
+  was one it refused until `PresentationAssert` was added.
 - `WritePart` has no asynchronous version on purpose: serialising an element is synchronous, and
   wrapping it in a `Task` would still block.
 

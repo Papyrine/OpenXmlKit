@@ -420,6 +420,8 @@ writer.WritePart(
 <sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Presentation.cs#L11-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-create-presentation' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+That is the smallest package the SDK opens. PowerPoint also needs a slide master, a layout and a theme, and the layout has to point back at its master. `StreamingPresentationBuilder` writes them all, and the [migration guide](#presentation--title-slide-with-slide-master-layout-and-theme) shows them written by hand.
+
 
 ### Non-seekable streams
 
@@ -989,8 +991,11 @@ using (var doc = PresentationDocument.Create(stream, PresentationDocumentType.Pr
     var themePart = slideMasterPart.AddNewPart<ThemePart>();
     themePart.Theme = BuildTheme();
 
-    var slideLayoutPart = slideMasterPart.AddNewPart<SlideLayoutPart>();
+    // The slide master's SlideLayoutId refers to the layout by this id.
+    var slideLayoutPart = slideMasterPart.AddNewPart<SlideLayoutPart>("rId2");
     slideLayoutPart.SlideLayout = BuildSlideLayout();
+    // The one link the SDK leaves out. Without it PowerPoint calls the file corrupt.
+    slideLayoutPart.AddPart(slideMasterPart);
 
     // Slide 1 — title slide referencing the layout.
     var slidePart = presentationPart.AddNewPart<SlidePart>();
@@ -1025,7 +1030,7 @@ using (var doc = PresentationDocument.Create(stream, PresentationDocumentType.Pr
             });
 }
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Streaming/MigrationGuide/PresentationMigrationGuide.cs#L14-L64' title='Snippet source file'>snippet source</a> | <a href='#snippet-migration-presentation-standard' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Streaming/MigrationGuide/PresentationMigrationGuide.cs#L14-L67' title='Snippet source file'>snippet source</a> | <a href='#snippet-migration-presentation-standard' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 </details>
@@ -1047,11 +1052,18 @@ await using (var writer = StreamingDocument.CreatePresentation(stream, leaveOpen
         "application/vnd.openxmlformats-officedocument.theme+xml",
         BuildTheme());
 
-    // Slide layout — referenced from the slide master AND each slide.
+    // Slide layout — referenced from the slide master AND each slide, and
+    // points back at the slide master. PowerPoint needs both directions.
     writer.WritePart(
         new("/ppt/slideLayouts/slideLayout1.xml", UriKind.Relative),
         "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml",
-        BuildSlideLayout());
+        BuildSlideLayout(),
+        [
+            new(
+                new("../slideMasters/slideMaster1.xml", UriKind.Relative),
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+                id: "rId1"),
+        ]);
 
     // Slide master — references the theme and the layout.
     writer.WritePart(
@@ -1120,7 +1132,7 @@ await using (var writer = StreamingDocument.CreatePresentation(stream, leaveOpen
         ]);
 }
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Streaming/MigrationGuide/PresentationMigrationGuide.cs#L75-L156' title='Snippet source file'>snippet source</a> | <a href='#snippet-migration-presentation-streaming' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Streaming/MigrationGuide/PresentationMigrationGuide.cs#L78-L166' title='Snippet source file'>snippet source</a> | <a href='#snippet-migration-presentation-streaming' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 </details>
@@ -1139,7 +1151,7 @@ await using (var presentation = new StreamingPresentationBuilder(stream, leaveOp
     presentation.AddSlide(BuildTitleSlide("Kickoff"));
 }
 ```
-<sup><a href='/src/OpenXmlKit.Tests/Streaming/MigrationGuide/PresentationMigrationGuide.cs#L167-L175' title='Snippet source file'>snippet source</a> | <a href='#snippet-migration-presentation-builder' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/OpenXmlKit.Tests/Streaming/MigrationGuide/PresentationMigrationGuide.cs#L177-L185' title='Snippet source file'>snippet source</a> | <a href='#snippet-migration-presentation-builder' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 

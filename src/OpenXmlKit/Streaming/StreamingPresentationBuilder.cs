@@ -174,11 +174,18 @@ public sealed class StreamingPresentationBuilder(
             themeContentType,
             BuildDefaultTheme());
 
-        // Slide layout — referenced from the slide master AND each slide.
+        // Slide layout — referenced from the slide master AND each slide. It has to point back at
+        // its master: the SDK reads a layout without that, and PowerPoint calls the file corrupt.
         writer.WritePart(
             new("/ppt/slideLayouts/slideLayout1.xml", UriKind.Relative),
             slideLayoutContentType,
-            BuildDefaultLayout());
+            BuildDefaultLayout(),
+            [
+                new(
+                    new("../slideMasters/slideMaster1.xml", UriKind.Relative),
+                    slideMasterRelationshipType,
+                    id: "rId1"),
+            ]);
 
         // Slide master — points to theme + layout.
         writer.WritePart(
