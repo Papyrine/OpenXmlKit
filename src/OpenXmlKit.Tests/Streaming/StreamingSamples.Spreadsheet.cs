@@ -156,6 +156,113 @@ public partial class StreamingSamples
         #endregion
     }
 
+    [Test]
+    public async Task StreamingSpreadsheetDocumentSample()
+    {
+        using var stream = new MemoryStream();
+        var cancel = Cancel.None;
+
+        #region streaming-spreadsheet-document
+        await using var streaming = new StreamingSpreadsheetDocument(stream, leaveOpen: true);
+
+        // Everything but the rows is built with the Open XML SDK, as it would be for any workbook.
+        var workbookPart = streaming.Document.AddWorkbookPart();
+        var worksheetPart = workbookPart.AddNewPart<WorksheetPart>();
+        workbookPart.Workbook = new(
+            new Sheets(
+                new Sheet
+                {
+                    Name = "Orders",
+                    SheetId = 1,
+                    Id = workbookPart.GetIdOfPart(worksheetPart)
+                }));
+        workbookPart.AddNewPart<WorkbookStylesPart>().Stylesheet = BuildStylesheet();
+
+        var worksheet = streaming.StartWorksheet(worksheetPart);
+        var rowCount = 0;
+        await foreach (var row in ReadOrders().WithCancellation(cancel))
+        {
+            await worksheet.WriteRowAsync(row, cancel);
+            rowCount++;
+        }
+
+        // What goes after the rows can be added once they are written.
+        worksheetPart.Worksheet!.Append(
+            new AutoFilter
+            {
+                Reference = $"A1:B{rowCount}"
+            });
+        await worksheet.CompleteAsync(cancel);
+
+        // Without this the file is not finished.
+        await streaming.CompleteAsync(cancel);
+        #endregion
+
+        stream.Position = 0;
+        using var document = SpreadsheetDocument.Open(stream, false);
+        await Assert.That(new OpenXmlValidator(FileFormatVersions.Microsoft365).Validate(document).Select(_ => _.Description)).IsEmpty();
+        await Assert.That(document.WorkbookPart!.WorksheetParts.Single().Worksheet!.GetFirstChild<AutoFilter>()!.Reference!.Value).IsEqualTo("A1:B1");
+    }
+
+    [Test]
+    public async Task HeldRows()
+    {
+        using var stream = new MemoryStream();
+        await using var streaming = new StreamingSpreadsheetDocument(stream, leaveOpen: true);
+        var workbookPart = streaming.Document.AddWorkbookPart();
+        var worksheetPart = workbookPart.AddNewPart<WorksheetPart>();
+        workbookPart.Workbook = new(
+            new Sheets(
+                new Sheet
+                {
+                    Name = "Orders",
+                    SheetId = 1,
+                    Id = workbookPart.GetIdOfPart(worksheetPart)
+                }));
+
+        #region streaming-held-rows
+        var worksheet = streaming.StartWorksheet(worksheetPart, holdRows: true);
+        var longest = 0;
+        await foreach (var row in ReadOrders())
+        {
+            longest = Math.Max(longest, row.GetFirstChild<Cell>()!.InnerText.Length);
+            await worksheet.WriteRowAsync(row);
+        }
+
+        // Goes before the rows in the file.
+        worksheetPart.Worksheet!.InsertAt(
+            new Columns(
+                new Column
+                {
+                    Min = 1,
+                    Max = 1,
+                    Width = longest + 2,
+                    CustomWidth = true
+                }),
+            0);
+        await worksheet.CompleteAsync();
+        #endregion
+
+        await streaming.CompleteAsync();
+
+        stream.Position = 0;
+        using var document = SpreadsheetDocument.Open(stream, false);
+        await Assert.That(document.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<Column>().Single().Width!.Value).IsEqualTo(6);
+    }
+
+    static Stylesheet BuildStylesheet() =>
+        new(
+            new Fonts(new Font()),
+            new Fills(new Fill()),
+            new Borders(new Border()),
+            new CellFormats(
+                new CellFormat(),
+                new CellFormat
+                {
+                    NumberFormatId = 14,
+                    ApplyNumberFormat = true
+                }));
+
     static async IAsyncEnumerable<Row> ReadOrders()
     {
         await Task.Yield();

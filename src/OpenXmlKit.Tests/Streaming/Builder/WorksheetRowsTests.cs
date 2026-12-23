@@ -55,6 +55,61 @@ public class WorksheetRowsTests
         await Assert.That(actual).IsEqualTo(expected);
     }
 
+    // Which cells to merge, and how far a filter reaches, is often known only from the rows. These used
+    // to be left out of the file, with nothing to say so.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ElementsAddedWhileTheRowsAreEnumerated(bool async)
+    {
+        var expected = await WriteSheet(_ => _.AddWorksheet("Sheet", new(new Columns(new Column()), new SheetData(Rows(3)), new MergeCells())));
+
+        var worksheet = new Worksheet(new Columns(new Column()));
+        var actual = await WriteSheet(_ => AddWorksheet(_, worksheet, async, () => worksheet.Append(new MergeCells())));
+
+        await Assert.That(actual).IsEqualTo(expected);
+    }
+
+    // Written before the first row, so it is too late to change them.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ElementsBeforeTheRowsChangedWhileTheyAreEnumerated(bool async)
+    {
+        var column = new Column();
+
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            WriteSheet(_ => AddWorksheet(_, new(new Columns(column)), async, () => column.Width = 20)));
+
+        await Assert.That(exception!.Message).StartsWith("The worksheet was changed in a place that had already been written.");
+    }
+
+    static Task AddWorksheet(StreamingWorkbookBuilder workbook, Worksheet worksheet, bool async, Action onLastRow)
+    {
+        if (async)
+        {
+            return workbook.AddWorksheetAsync("Sheet", worksheet, RowsAsync(3, OnRow));
+        }
+
+        workbook.AddWorksheet(
+            "Sheet",
+            worksheet,
+            Rows(3).Select((row, index) =>
+            {
+                OnRow(index);
+                return row;
+            }));
+        return Task.CompletedTask;
+
+        void OnRow(int index)
+        {
+            if (index == 2)
+            {
+                onLastRow();
+            }
+        }
+    }
+
     [Test]
     public async Task RowsAreWrittenAsTheyAreEnumerated()
     {

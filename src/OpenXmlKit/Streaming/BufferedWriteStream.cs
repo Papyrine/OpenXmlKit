@@ -24,6 +24,7 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
     byte[] buffer = bufferSize > 0 ? ArrayPool<byte>.Shared.Rent(bufferSize) : [];
     int count;
     bool disposed;
+    bool hasWritten;
 
     /// <summary>
     /// Set once what has been written cannot become a package: the target refused some of it, or a
@@ -37,6 +38,12 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
     /// ASP.NET Core response, which refuses them.
     /// </summary>
     public bool Hold { get; set; }
+
+    /// <summary>
+    /// Empties the target before the first write to it, which has to be one that can seek. Until then it
+    /// is left as it was.
+    /// </summary>
+    public bool ReplaceContent { get; init; }
 
     /// <summary>
     /// Whether there is a whole buffer for <see cref="PushAsync"/> to send.
@@ -229,6 +236,7 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
         // The array overload, since a target that overrides only that one copies a span first.
         try
         {
+            Starting();
             target.Write(buffer, 0, toWrite);
         }
         catch
@@ -238,10 +246,22 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
         }
     }
 
+    void Starting()
+    {
+        if (ReplaceContent &&
+            !hasWritten)
+        {
+            target.SetLength(0);
+        }
+
+        hasWritten = true;
+    }
+
     void WriteToTarget(ReadOnlySpan<byte> bytes)
     {
         try
         {
+            Starting();
             target.Write(bytes);
         }
         catch
@@ -255,6 +275,7 @@ sealed class BufferedWriteStream(Stream target, int bufferSize, bool leaveOpen) 
     {
         try
         {
+            Starting();
             await target.WriteAsync(bytes, cancel);
         }
         catch

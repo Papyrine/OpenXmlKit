@@ -18,7 +18,7 @@ public sealed class OpenXmlPackageWriter :
 
     // UTF-8 without a byte-order mark, matching the Open XML SDK's own DOM save
     // (OpenXmlPartRootElement.Save), because some consumers cannot handle the BOM.
-    static XmlWriterSettings xmlSettings = new()
+    internal static XmlWriterSettings XmlSettings = new()
     {
         CloseOutput = false,
         Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
@@ -141,7 +141,7 @@ public sealed class OpenXmlPackageWriter :
             }
         }
 
-        using var xmlWriter = XmlWriter.Create(entry.Stream, xmlSettings);
+        using var xmlWriter = XmlWriter.Create(entry.Stream, XmlSettings);
 
         write(xmlWriter);
     }
@@ -211,7 +211,7 @@ public sealed class OpenXmlPackageWriter :
 
             try
             {
-                using (var xmlWriter = XmlWriter.Create(entry.Stream, xmlSettings))
+                using (var xmlWriter = XmlWriter.Create(entry.Stream, XmlSettings))
                 {
                     start(xmlWriter);
 
@@ -352,7 +352,7 @@ public sealed class OpenXmlPackageWriter :
 
     internal static void WriteRelationshipsXml(Stream stream, List<PartRelationship> relationships)
     {
-        using var writer = XmlWriter.Create(stream, xmlSettings);
+        using var writer = XmlWriter.Create(stream, XmlSettings);
 
         writer.WriteStartDocument();
         writer.WriteStartElement("Relationships", "http://schemas.openxmlformats.org/package/2006/relationships");
@@ -379,7 +379,7 @@ public sealed class OpenXmlPackageWriter :
     {
         var entry = archive.CreateEntry("[Content_Types].xml", compressionLevel);
         using var stream = entry.Open();
-        using var writer = XmlWriter.Create(stream, xmlSettings);
+        using var writer = XmlWriter.Create(stream, XmlSettings);
 
         writer.WriteStartDocument();
         writer.WriteStartElement("Types", "http://schemas.openxmlformats.org/package/2006/content-types");

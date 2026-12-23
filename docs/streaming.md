@@ -119,6 +119,8 @@ The types in the previous section are a thin wrapper around OPC — they give yo
 
 Each builder inherits the streaming, buffering, and async-disposal behaviour of the underlying `OpenXmlPackageWriter` — parts are written as you add them, only a small list of relationship ids is held in memory between calls, and the final main part is written async on `await using` disposal.
 
+For an `xlsx` with styles, comments or anything else beyond its worksheets, see [`StreamingSpreadsheetDocument`](#workbooks-with-styles-and-other-parts).
+
 ### Workbook
 
 <!-- snippet: workbook-builder -->
@@ -213,7 +215,92 @@ await workbook.AddWorksheetAsync(
 
 `ReadOrders` returns an `IAsyncEnumerable<Row>`. The synchronous overload takes an `IEnumerable<Row>`. The worksheet is everything but the rows, such as column widths, merged cells and page setup, and each of those goes on the side of the rows the schema puts it. If the worksheet has rows of its own, they come first.
 
+Elements that go after the rows can be added to the worksheet while they are being enumerated, such as a filter whose range depends on how many there are. What goes before them has been written by then, so changing that throws an `InvalidOperationException`.
+
 If enumerating the rows throws, half a worksheet has been written, so the workbook is not completed. See [Finalization](#finalization).
+
+#### Workbooks with styles and other parts
+
+`StreamingWorkbookBuilder` writes worksheets and nothing else, so it cannot format a date or a number. `StreamingSpreadsheetDocument` can write any workbook the Open XML SDK can. Everything but the rows is built in an ordinary `SpreadsheetDocument`, and the rows are written to the target one at a time:
+
+<!-- snippet: streaming-spreadsheet-document -->
+<a id='snippet-streaming-spreadsheet-document'></a>
+```cs
+await using var streaming = new StreamingSpreadsheetDocument(stream, leaveOpen: true);
+
+// Everything but the rows is built with the Open XML SDK, as it would be for any workbook.
+var workbookPart = streaming.Document.AddWorkbookPart();
+var worksheetPart = workbookPart.AddNewPart<WorksheetPart>();
+workbookPart.Workbook = new(
+    new Sheets(
+        new Sheet
+        {
+            Name = "Orders",
+            SheetId = 1,
+            Id = workbookPart.GetIdOfPart(worksheetPart)
+        }));
+workbookPart.AddNewPart<WorkbookStylesPart>().Stylesheet = BuildStylesheet();
+
+var worksheet = streaming.StartWorksheet(worksheetPart);
+var rowCount = 0;
+await foreach (var row in ReadOrders().WithCancellation(cancel))
+{
+    await worksheet.WriteRowAsync(row, cancel);
+    rowCount++;
+}
+
+// What goes after the rows can be added once they are written.
+worksheetPart.Worksheet!.Append(
+    new AutoFilter
+    {
+        Reference = $"A1:B{rowCount}"
+    });
+await worksheet.CompleteAsync(cancel);
+
+// Without this the file is not finished.
+await streaming.CompleteAsync(cancel);
+```
+<sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Spreadsheet.cs#L165-L199' title='Snippet source file'>snippet source</a> | <a href='#snippet-streaming-spreadsheet-document' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The document is held in memory until `CompleteAsync` copies it in after the worksheets. A worksheet that is not passed to `StartWorksheet` is copied with it, rows and all.
+
+ * **`CompleteAsync` finishes the file, and disposing does not.** If an exception means it is never called, nothing more is written, and what has been written is not a valid file. That differs from the builders, which finish the file when they are disposed.
+ * **What goes before the rows has to be in place before the first one is written.** That is the column widths, sheet views and sheet properties. What goes after them is read when the worksheet is completed.
+ * **Changes that would be missing from the file throw.** Changing the columns after the first row is one, and changing a worksheet that has been completed is another.
+ * **The content of a stream that can be read and sought is replaced**, as `SpreadsheetDocument.Create` does.
+ * **Nothing is written to the target synchronously**, so it can be an ASP.NET Core response body.
+
+To work out what goes before the rows from the rows themselves, such as the width of a column from its longest value, hold them. They are kept as compressed xml until the worksheet is completed:
+
+<!-- snippet: streaming-held-rows -->
+<a id='snippet-streaming-held-rows'></a>
+```cs
+var worksheet = streaming.StartWorksheet(worksheetPart, holdRows: true);
+var longest = 0;
+await foreach (var row in ReadOrders())
+{
+    longest = Math.Max(longest, row.GetFirstChild<Cell>()!.InnerText.Length);
+    await worksheet.WriteRowAsync(row);
+}
+
+// Goes before the rows in the file.
+worksheetPart.Worksheet!.InsertAt(
+    new Columns(
+        new Column
+        {
+            Min = 1,
+            Max = 1,
+            Width = longest + 2,
+            CustomWidth = true
+        }),
+    0);
+await worksheet.CompleteAsync();
+```
+<sup><a href='/src/OpenXmlKit.Tests/Streaming/StreamingSamples.Spreadsheet.cs#L223-L244' title='Snippet source file'>snippet source</a> | <a href='#snippet-streaming-held-rows' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Worksheets with held rows can be written at the same time as each other. Otherwise one has to be completed before the next is started.
 
 
 ### Word document
