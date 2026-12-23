@@ -166,6 +166,12 @@ written through it: its formatting lands at `Save`, by which time the package is
 - The three builders allocate part URIs and ids. Workbook and presentation write their main part on
   dispose. **`StreamingWordDocumentBuilder.WriteDocument` is explicit**, because only the caller
   can write a body that refers to the header and footer ids the builder returned.
+- **The builders do not finish a file Office will not open.** A worksheet name Excel refuses throws,
+  because all Excel says is that the file is corrupt. A workbook with no worksheets, and a document
+  with no `WriteDocument`, get an empty one on dispose, where throwing could replace the exception
+  that got there. Names are compared ignoring case only. Excel compares linguistically and also
+  refuses `ß` beside `ss`, but no .NET comparison agrees with it, and the invariant culture refuses
+  `m²` beside `m2`, which Excel accepts.
 - **An asynchronous method is asynchronous in its writes to the target, not in serialising**, which
   the SDK only does synchronously. Each is its synchronous counterpart run through
   `OpenXmlPackageWriter.WriteAsync`, so there is one implementation of each part.

@@ -1,3 +1,4 @@
+using System.Buffers;
 using DocumentFormat.OpenXml.Spreadsheet;
 
 namespace OpenXmlKit.Streaming;
@@ -14,6 +15,10 @@ namespace OpenXmlKit.Streaming;
 /// thing held in memory between <see cref="AddWorksheet"/> calls is a small list
 /// of <c>(name, uri, relationship id)</c> tuples — one per worksheet — so the
 /// builder inherits the streaming behaviour of <see cref="OpenXmlPackageWriter"/>.
+/// <para>
+/// Excel does not open a workbook with no worksheets, so one that is finished without any gets a
+/// single empty worksheet.
+/// </para>
 /// </remarks>
 /// <inheritdoc cref="OpenXmlPackageWriter(Stream, bool, int, CompressionLevel)"/>
 public sealed class StreamingWorkbookBuilder(
@@ -30,18 +35,27 @@ public sealed class StreamingWorkbookBuilder(
 
     OpenXmlPackageWriter writer = StreamingDocument.CreateSpreadsheet(stream, leaveOpen, bufferSize, compressionLevel);
     List<(string Name, string Target, string RelationshipId)> worksheets = [];
+    HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
     bool finished;
+
+    static SearchValues<char> refusedInNames = SearchValues.Create(@":\/?*[]");
 
     /// <summary>
     /// Writes a worksheet part to the package and records it for inclusion in
     /// the final <c>xl/workbook.xml</c>. Worksheets appear in the workbook's
     /// <c>Sheets</c> list in the order they were added.
     /// </summary>
-    /// <param name="name">User-visible sheet name shown in the workbook tab.</param>
+    /// <param name="name">
+    /// User-visible sheet name shown in the workbook tab. It has to be one Excel accepts: 1 to 31
+    /// characters, different from the other names by more than case, without any of
+    /// <c>: \ / ? * [ ]</c>, and not starting or ending with an apostrophe.
+    /// </param>
     /// <param name="worksheet">Worksheet content (the DOM element you would otherwise assign to <c>WorksheetPart.Worksheet</c>).</param>
+    /// <exception cref="ArgumentException">Excel would not open a workbook with this name in it.</exception>
     public void AddWorksheet(string name, Worksheet worksheet)
     {
         ThrowIfFinished();
+        AddName(name);
 
         var index = worksheets.Count + 1;
         var fileName = "sheet" + index.ToString(CultureInfo.InvariantCulture) + ".xml";
@@ -76,6 +90,11 @@ public sealed class StreamingWorkbookBuilder(
             writer.HasFailed)
         {
             return;
+        }
+
+        if (worksheets.Count == 0)
+        {
+            AddWorksheet("Sheet1", new(new SheetData()));
         }
 
         finished = true;
@@ -136,6 +155,45 @@ public sealed class StreamingWorkbookBuilder(
             await writer.DisposeAsync();
         }
     }
+
+    // All Excel says about any of these is that the file is corrupt, by which time there is nothing
+    // to connect that to the name.
+    void AddName(string name)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+
+        if (name.Length > 31)
+        {
+            throw InvalidName(name, $"is {name.Length.ToString(CultureInfo.InvariantCulture)} characters long. Excel allows 31.");
+        }
+
+        if (name.AsSpan().ContainsAny(refusedInNames))
+        {
+            throw InvalidName(name, "contains one of : \\ / ? * [ ], which Excel does not allow.");
+        }
+
+        if (name[0] == '\'' ||
+            name[^1] == '\'')
+        {
+            throw InvalidName(name, "starts or ends with an apostrophe, which Excel does not allow.");
+        }
+
+        if (!XmlChars.IsValid(name))
+        {
+            throw InvalidName(name, "contains a character that XML does not allow.");
+        }
+
+        // Excel compares linguistically, so it also calls some pairs the same that this does not, such
+        // as ß and ss. No comparison here agrees with it: the invariant culture catches a few of those,
+        // and refuses m² beside m2, which Excel takes.
+        if (!names.Add(name))
+        {
+            throw InvalidName(name, "is already in use. Excel ignores case when it compares them.");
+        }
+    }
+
+    static ArgumentException InvalidName(string name, string problem) =>
+        new($"The worksheet name '{name}' {problem}", nameof(name));
 
     void ThrowIfFinished()
     {
