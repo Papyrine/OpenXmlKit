@@ -69,7 +69,7 @@ public class StreamingSpreadsheetDocumentTests
             $"<worksheet {main}><sheetData/></worksheet>",
             $"<worksheet {main} {compatibility}>{leading}{trailing}</worksheet>",
             $"<worksheet {main} {compatibility}>{leading}<sheetData>{row}</sheetData>{trailing}</worksheet>",
-            $"<x:worksheet xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><x:sheetData/></x:worksheet>")]
+            "<x:worksheet xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><x:sheetData/></x:worksheet>")]
         string xml,
         [Matrix(false, true)] bool holdRows,
         [Matrix(0, 3)] int count)
